@@ -12,7 +12,7 @@ use error::ContractError;
 pub struct SupaCoop;
 
 #[contractimpl]
-impl SupaCoop {
+impl SupaCoopContract {
     pub fn create_coop(
         env: Env,
         name: String,
