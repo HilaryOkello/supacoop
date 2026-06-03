@@ -19,6 +19,9 @@ frontend/.next
 frontend/.env
 frontend/out
 
+# Soroban test snapshots
+contracts/*/test_snapshots/
+
 # OS
 .DS_Store
 Thumbs.db
