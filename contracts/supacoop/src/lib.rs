@@ -49,6 +49,15 @@ impl SupaCoop {
     pub fn finalize_batch(env: Env, coop_id: u32, batch_id: u32) -> Result<(), ContractError> {
         payout::finalize_batch(&env, coop_id, batch_id)
     }
+
+    pub fn claim(
+        env: Env,
+        coop_id: u32,
+        batch_id: u32,
+        member: Address,
+    ) -> Result<(), ContractError> {
+        payout::claim(&env, coop_id, batch_id, member)
+    }
 }
 
 mod test;

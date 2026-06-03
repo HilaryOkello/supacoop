@@ -137,6 +137,35 @@ pub fn finalize_batch(env: &Env, coop_id: u32, batch_id: u32) -> Result<(), Cont
     Ok(())
 }
 
+pub fn claim(env: &Env, coop_id: u32, batch_id: u32, member: Address) -> Result<(), ContractError> {
+    member.require_auth();
+
+    let coop = storage::get_coop(env, coop_id).ok_or(ContractError::CoopNotFound)?;
+
+    let batch =
+        storage::get_batch(env, coop_id, batch_id).ok_or(ContractError::CoopNotFound)?;
+    if !batch.finalized {
+        return Err(ContractError::BatchNotFinalized);
+    }
+
+    if storage::get_claimed(env, coop_id, batch_id, &member) {
+        return Err(ContractError::AlreadyClaimed);
+    }
+
+    let share = storage::get_delivery(env, coop_id, batch_id, &member);
+    if share == 0 {
+        return Err(ContractError::NotMember);
+    }
+
+    storage::set_claimed(env, coop_id, batch_id, &member);
+
+    let token_client = token::Client::new(env, &coop.token);
+    let contract_address = env.current_contract_address();
+    token_client.transfer(&contract_address, &member, &share);
+
+    Ok(())
+}
+
 pub fn join_coop(env: &Env, coop_id: u32, member: Address) -> Result<(), ContractError> {
     member.require_auth();
 
