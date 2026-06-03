@@ -2,6 +2,7 @@
 use soroban_sdk::{contract, contractimpl, Env};
 
 pub mod error;
+pub mod storage;
 pub mod types;
 
 #[contract]
