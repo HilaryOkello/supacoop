@@ -26,6 +26,15 @@ impl SupaCoop {
     pub fn join_coop(env: Env, coop_id: u32, member: Address) -> Result<(), ContractError> {
         payout::join_coop(&env, coop_id, member)
     }
+
+    pub fn deposit_payout(
+        env: Env,
+        coop_id: u32,
+        buyer: Address,
+        total_usdc: i128,
+    ) -> Result<u32, ContractError> {
+        payout::deposit_payout(&env, coop_id, buyer, total_usdc)
+    }
 }
 
 mod test;

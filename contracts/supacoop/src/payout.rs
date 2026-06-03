@@ -1,4 +1,4 @@
-use soroban_sdk::{Address, Env, String};
+use soroban_sdk::{token, Address, Env, String};
 
 use crate::{
     error::ContractError,
@@ -33,6 +33,36 @@ pub fn create_coop(
     storage::set_members(env, coop_id, &members);
 
     coop_id
+}
+
+pub fn deposit_payout(
+    env: &Env,
+    coop_id: u32,
+    buyer: Address,
+    total_usdc: i128,
+) -> Result<u32, ContractError> {
+    buyer.require_auth();
+
+    let coop = storage::get_coop(env, coop_id).ok_or(ContractError::CoopNotFound)?;
+
+    // Transfer USDC from buyer into this contract
+    let token_client = token::Client::new(env, &coop.token);
+    let contract_address = env.current_contract_address();
+    token_client.transfer(&buyer, &contract_address, &total_usdc);
+
+    let batch_id = storage::get_batch_count(env, coop_id);
+
+    let batch = BatchData {
+        coop_id,
+        total_usdc,
+        buyer,
+        finalized: false,
+        insurance_paid: 0,
+    };
+    storage::set_batch(env, coop_id, batch_id, &batch);
+    storage::set_batch_count(env, coop_id, batch_id + 1);
+
+    Ok(batch_id)
 }
 
 pub fn join_coop(env: &Env, coop_id: u32, member: Address) -> Result<(), ContractError> {
