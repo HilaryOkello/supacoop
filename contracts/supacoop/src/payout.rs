@@ -65,6 +65,78 @@ pub fn deposit_payout(
     Ok(batch_id)
 }
 
+pub fn register_delivery(
+    env: &Env,
+    coop_id: u32,
+    batch_id: u32,
+    member: Address,
+    quantity: i128,
+) -> Result<(), ContractError> {
+    let coop = storage::get_coop(env, coop_id).ok_or(ContractError::CoopNotFound)?;
+    coop.admin.require_auth();
+
+    let batch = storage::get_batch(env, coop_id, batch_id).ok_or(ContractError::CoopNotFound)?;
+    if batch.finalized {
+        return Err(ContractError::BatchAlreadyFinal);
+    }
+
+    let members = storage::get_members(env, coop_id);
+    if !members.contains(member.clone()) {
+        return Err(ContractError::NotMember);
+    }
+
+    storage::set_delivery(env, coop_id, batch_id, &member, quantity);
+
+    Ok(())
+}
+
+pub fn finalize_batch(env: &Env, coop_id: u32, batch_id: u32) -> Result<(), ContractError> {
+    let coop = storage::get_coop(env, coop_id).ok_or(ContractError::CoopNotFound)?;
+    coop.admin.require_auth();
+
+    let mut batch =
+        storage::get_batch(env, coop_id, batch_id).ok_or(ContractError::CoopNotFound)?;
+    if batch.finalized {
+        return Err(ContractError::BatchAlreadyFinal);
+    }
+
+    // Compute total quantity across all members
+    let members = storage::get_members(env, coop_id);
+    let mut total_quantity: i128 = 0;
+    for member in members.iter() {
+        total_quantity += storage::get_delivery(env, coop_id, batch_id, &member);
+    }
+
+    if total_quantity == 0 {
+        // Nothing registered — nothing to distribute, just mark finalized
+        batch.finalized = true;
+        storage::set_batch(env, coop_id, batch_id, &batch);
+        return Ok(());
+    }
+
+    // Skim insurance cut and add to pool
+    let insurance_cut = batch.total_usdc * coop.insurance_bps as i128 / 10_000;
+    let distributable = batch.total_usdc - insurance_cut;
+
+    let pool = storage::get_insurance_pool(env, coop_id);
+    storage::set_insurance_pool(env, coop_id, pool + insurance_cut);
+
+    // Rewrite each member's Delivery key to hold their USDC share (not raw quantity)
+    for member in members.iter() {
+        let qty = storage::get_delivery(env, coop_id, batch_id, &member);
+        if qty > 0 {
+            let share = distributable * qty / total_quantity;
+            storage::set_delivery(env, coop_id, batch_id, &member, share);
+        }
+    }
+
+    batch.finalized = true;
+    batch.insurance_paid = insurance_cut;
+    storage::set_batch(env, coop_id, batch_id, &batch);
+
+    Ok(())
+}
+
 pub fn join_coop(env: &Env, coop_id: u32, member: Address) -> Result<(), ContractError> {
     member.require_auth();
 

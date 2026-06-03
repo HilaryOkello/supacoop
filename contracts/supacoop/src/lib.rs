@@ -35,6 +35,20 @@ impl SupaCoop {
     ) -> Result<u32, ContractError> {
         payout::deposit_payout(&env, coop_id, buyer, total_usdc)
     }
+
+    pub fn register_delivery(
+        env: Env,
+        coop_id: u32,
+        batch_id: u32,
+        member: Address,
+        quantity: i128,
+    ) -> Result<(), ContractError> {
+        payout::register_delivery(&env, coop_id, batch_id, member, quantity)
+    }
+
+    pub fn finalize_batch(env: Env, coop_id: u32, batch_id: u32) -> Result<(), ContractError> {
+        payout::finalize_batch(&env, coop_id, batch_id)
+    }
 }
 
 mod test;
