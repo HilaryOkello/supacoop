@@ -7,12 +7,13 @@ pub mod storage;
 pub mod types;
 
 use error::ContractError;
+use types::CoopData;
 
 #[contract]
 pub struct SupaCoop;
 
 #[contractimpl]
-impl SupaCoopContract {
+impl SupaCoop {
     pub fn create_coop(
         env: Env,
         name: String,
@@ -57,6 +58,38 @@ impl SupaCoopContract {
         member: Address,
     ) -> Result<(), ContractError> {
         payout::claim(&env, coop_id, batch_id, member)
+    }
+
+    // Insurance
+    pub fn file_claim(
+        env: Env,
+        coop_id: u32,
+        member: Address,
+        amount: i128,
+        reason: String,
+    ) -> Result<u32, ContractError> {
+        payout::file_claim(&env, coop_id, member, amount, reason)
+    }
+
+    pub fn approve_claim(
+        env: Env,
+        coop_id: u32,
+        claim_id: u32,
+    ) -> Result<(), ContractError> {
+        payout::approve_claim(&env, coop_id, claim_id)
+    }
+
+    pub fn pool_balance(env: Env, coop_id: u32) -> Result<i128, ContractError> {
+        payout::pool_balance(&env, coop_id)
+    }
+
+    pub fn member_shares(
+        env: Env,
+        coop_id: u32,
+        batch_id: u32,
+        member: Address,
+    ) -> Result<i128, ContractError> {
+        payout::member_shares(&env, coop_id, batch_id, member)
     }
 }
 
