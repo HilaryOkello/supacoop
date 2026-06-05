@@ -4,6 +4,7 @@ import { use } from "react";
 import Link from "next/link";
 import { useCoop } from "@/hooks/useCoop";
 import { JoinCoopButton } from "@/components/coop/JoinCoopButton";
+import { MemberList } from "@/components/coop/MemberList";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Alert, AlertDescription } from "@/components/ui/alert";
@@ -87,16 +88,23 @@ export default function CoopPage({ params }: PageProps) {
 
       <Separator className="bg-border mb-8" />
 
+      {/* Members */}
+      <div className="mb-10">
+        <div className="section-rule mb-6">
+          <span className="label-caps">Members</span>
+        </div>
+        <MemberList coopId={coopId} adminAddress={coop.admin} />
+      </div>
+
+      <Separator className="bg-border mb-8" />
+
       {/* Batches placeholder — populated by issue #7 */}
       <div>
         <div className="section-rule mb-6">
           <span className="label-caps">Payout Batches</span>
         </div>
-        <p className="label-caps text-muted-foreground">
-          No batches yet.{" "}
-          <span className="text-foreground">
-            Buyers deposit USDC to create a batch.
-          </span>
+        <p className="text-sm text-muted-foreground">
+          No batches yet. Buyers deposit USDC to create a batch.
         </p>
       </div>
     </div>

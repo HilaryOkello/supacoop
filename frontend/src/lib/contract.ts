@@ -230,6 +230,13 @@ export async function getCoopCount(): Promise<number> {
   return count;
 }
 
+export async function getMembers(coopId: number): Promise<string[]> {
+  const result = await simulateTx<unknown[]>(
+    c().call("get_members", u32Val(coopId)),
+  );
+  return result.map((v) => String(v));
+}
+
 // ── Utils ─────────────────────────────────────────────────────────────────────
 
 export function usdcToStroops(usdc: number): bigint {
