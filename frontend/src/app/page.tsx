@@ -1,6 +1,15 @@
 "use client";
 
 import { useEffect, useState } from "react";
+
+// Pre-computed at module level — avoids SSR/client float precision mismatch
+const COOP_DOTS = [0, 72, 144, 216, 288].map((deg) => {
+  const rad = (deg * Math.PI) / 180;
+  return {
+    cx: parseFloat((14 + 9 * Math.cos(rad)).toFixed(4)),
+    cy: parseFloat((14 + 9 * Math.sin(rad)).toFixed(4)),
+  };
+});
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -132,10 +141,9 @@ export default function HomePage() {
                 <svg width="28" height="28" viewBox="0 0 28 28" fill="none" className="text-primary mb-4" aria-hidden="true">
                   <circle cx="14" cy="14" r="12" stroke="currentColor" strokeWidth="1.5" opacity="0.5"/>
                   <circle cx="14" cy="14" r="5" fill="currentColor" opacity="0.8"/>
-                  {[0,72,144,216,288].map((deg) => {
-                    const rad = deg * Math.PI / 180;
-                    return <circle key={deg} cx={14 + 9*Math.cos(rad)} cy={14 + 9*Math.sin(rad)} r="2" fill="currentColor" opacity="0.6" />;
-                  })}
+                  {COOP_DOTS.map((pt, i) => (
+                    <circle key={i} cx={pt.cx} cy={pt.cy} r="2" fill="currentColor" opacity="0.6" />
+                  ))}
                 </svg>
               ),
             },
