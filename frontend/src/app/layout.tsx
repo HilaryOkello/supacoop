@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Bebas_Neue, Inter } from "next/font/google";
 import { WalletProvider } from "@/components/wallet/WalletProvider";
+import { Navbar } from "@/components/layout/Navbar";
 import "./globals.css";
 
 const bebasNeue = Bebas_Neue({
@@ -30,7 +31,10 @@ export default function RootLayout({
       className={`${bebasNeue.variable} ${inter.variable} h-full antialiased`}
     >
       <body className="min-h-full flex flex-col">
-        <WalletProvider>{children}</WalletProvider>
+        <WalletProvider>
+          <Navbar />
+          <main className="flex-1">{children}</main>
+        </WalletProvider>
       </body>
     </html>
   );
