@@ -5,6 +5,7 @@ import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { CoopCard } from "@/components/coop/CoopCard";
+import { CoopMark } from "@/components/graphics/CoopMark";
 import { getCoopCount, getCoopStatus } from "@/lib/contract";
 import type { CoopWithId } from "@/lib/types";
 
@@ -44,12 +45,15 @@ export default function HomePage() {
   return (
     <div className="max-w-6xl mx-auto px-4 sm:px-6">
 
-      {/* Hero */}
-      <section className="py-20 sm:py-28 border-b border-border">
-        <div className="max-w-3xl">
-          <p className="label-caps mb-5">
-            Built for Africa's smallholder farmers · Powered by Stellar
-          </p>
+      {/* ── Hero ─────────────────────────────────────────────────────── */}
+      <section className="relative py-20 sm:py-28 border-b border-border overflow-hidden">
+
+        {/* Decorative CoopMark — right side, desktop only */}
+        <div className="hidden lg:block absolute right-0 top-1/2 -translate-y-1/2 translate-x-8 pointer-events-none text-primary opacity-60">
+          <CoopMark size={520} />
+        </div>
+
+        <div className="relative max-w-2xl">
           <h1
             className="text-5xl sm:text-7xl font-normal leading-[1.05] mb-6 text-foreground"
             style={{ fontFamily: "var(--font-display)" }}
@@ -60,12 +64,14 @@ export default function HomePage() {
             <br />
             Your terms.
           </h1>
+
           <p className="text-lg text-muted-foreground leading-relaxed max-w-xl mb-10">
             No bank. No registrar. No middleman holding your money.
             Any group of farmers can form a cooperative in seconds,
             accept USDC payments, and get paid directly — with a shared
             insurance pool protecting against crop loss.
           </p>
+
           <div className="flex flex-wrap gap-3">
             <Link href="/coop/new">
               <Button className="bg-primary text-primary-foreground hover:bg-primary/90 px-7 py-5">
@@ -84,9 +90,9 @@ export default function HomePage() {
         </div>
       </section>
 
-      {/* Problem/impact bar */}
+      {/* ── Stats ────────────────────────────────────────────────────── */}
       <section className="py-12 border-b border-border">
-        <div className="grid sm:grid-cols-3 gap-8">
+        <div className="grid sm:grid-cols-3 gap-0 divide-y sm:divide-y-0 sm:divide-x divide-border">
           {[
             {
               stat: "60M+",
@@ -101,22 +107,32 @@ export default function HomePage() {
               label: "Required to launch a SupaCoop — just a wallet and a group",
             },
           ].map(({ stat, label }) => (
-            <div key={stat} className="border-l-2 border-primary pl-5">
-              <p
-                className="text-4xl text-primary mb-1"
+            <div key={stat} className="relative px-6 py-8 overflow-hidden">
+              {/* Ghost number — decorative background layer */}
+              <span
+                className="absolute -top-2 -left-2 text-[7rem] font-bold leading-none text-primary opacity-5 select-none pointer-events-none"
                 style={{ fontFamily: "var(--font-display)" }}
+                aria-hidden="true"
               >
-                {stat}
-              </p>
-              <p className="text-sm text-muted-foreground leading-snug">{label}</p>
+                {stat.replace(/[^0-9+%–]/g, "")}
+              </span>
+              <div className="relative">
+                <p
+                  className="text-5xl text-primary mb-2 leading-none"
+                  style={{ fontFamily: "var(--font-display)" }}
+                >
+                  {stat}
+                </p>
+                <p className="text-sm text-muted-foreground leading-snug">{label}</p>
+              </div>
             </div>
           ))}
         </div>
       </section>
 
-      {/* How it works */}
+      {/* ── How it works ─────────────────────────────────────────────── */}
       <section className="py-14 border-b border-border">
-        <div className="section-rule mb-8 inline-block">
+        <div className="section-rule mb-10">
           <span className="label-caps">How it works</span>
         </div>
         <div className="grid sm:grid-cols-3 gap-px bg-border">
@@ -124,34 +140,58 @@ export default function HomePage() {
             {
               n: "01",
               title: "Form your cooperative",
-              body: "Pick a name and an insurance percentage. That's it. Your coop is live on Stellar — no paperwork, no approval needed.",
+              body: "Pick a name and an insurance percentage. Your coop is live on Stellar — no paperwork, no approval needed.",
+              icon: (
+                <svg width="28" height="28" viewBox="0 0 28 28" fill="none" className="text-primary mb-4" aria-hidden="true">
+                  <circle cx="14" cy="14" r="12" stroke="currentColor" strokeWidth="1.5" opacity="0.5"/>
+                  <circle cx="14" cy="14" r="5" fill="currentColor" opacity="0.8"/>
+                  {[0,72,144,216,288].map((deg) => {
+                    const rad = deg * Math.PI / 180;
+                    return <circle key={deg} cx={14 + 9*Math.cos(rad)} cy={14 + 9*Math.sin(rad)} r="2" fill="currentColor" opacity="0.6" />;
+                  })}
+                </svg>
+              ),
             },
             {
               n: "02",
               title: "Buyer pays in",
-              body: "A buyer deposits USDC directly into your cooperative's smart contract. The money is locked — nobody can touch it until delivery is confirmed.",
+              body: "A buyer deposits USDC into your cooperative's smart contract. The money is locked — nobody touches it until delivery is confirmed.",
+              icon: (
+                <svg width="28" height="28" viewBox="0 0 28 28" fill="none" className="text-primary mb-4" aria-hidden="true">
+                  <rect x="4" y="8" width="20" height="14" rx="1" stroke="currentColor" strokeWidth="1.5" opacity="0.5"/>
+                  <path d="M4 12h20" stroke="currentColor" strokeWidth="1.5" opacity="0.5"/>
+                  <circle cx="14" cy="17" r="2.5" fill="currentColor" opacity="0.8"/>
+                </svg>
+              ),
             },
             {
               n: "03",
-              title: "Farmers get paid directly",
-              body: "The contract splits shares to each farmer based on their delivery. Everyone claims their own share. A cut goes automatically to the shared insurance pool.",
+              title: "Farmers claim directly",
+              body: "The contract splits shares to each farmer based on their delivery. Everyone claims their own share. A cut auto-funds the insurance pool.",
+              icon: (
+                <svg width="28" height="28" viewBox="0 0 28 28" fill="none" className="text-primary mb-4" aria-hidden="true">
+                  <path d="M14 4 L14 20 M14 20 L8 14 M14 20 L20 14" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" opacity="0.8"/>
+                  <path d="M6 22 L22 22" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" opacity="0.5"/>
+                </svg>
+              ),
             },
-          ].map(({ n, title, body }) => (
+          ].map(({ n, title, body, icon }) => (
             <div key={n} className="bg-background px-6 py-8">
+              {icon}
               <p className="label-caps text-primary mb-3">{n}</p>
-              <h3 className="text-lg font-semibold text-foreground mb-2">{title}</h3>
+              <h3 className="text-base font-semibold text-foreground mb-2">{title}</h3>
               <p className="text-sm text-muted-foreground leading-relaxed">{body}</p>
             </div>
           ))}
         </div>
       </section>
 
-      {/* Who it's for */}
+      {/* ── Who it's for ─────────────────────────────────────────────── */}
       <section className="py-14 border-b border-border">
-        <div className="section-rule mb-8 inline-block">
+        <div className="section-rule mb-8">
           <span className="label-caps">Who it's for</span>
         </div>
-        <div className="grid sm:grid-cols-2 gap-8 max-w-3xl">
+        <div className="grid sm:grid-cols-2 gap-px bg-border max-w-3xl">
           {[
             {
               who: "Farmer groups & SACCOs",
@@ -162,7 +202,7 @@ export default function HomePage() {
               body: "Pay a cooperative once. The contract handles splitting, record-keeping, and insurance. No invoice chasing.",
             },
           ].map(({ who, body }) => (
-            <div key={who}>
+            <div key={who} className="bg-background px-6 py-8">
               <h3 className="font-semibold text-foreground mb-2">{who}</h3>
               <p className="text-sm text-muted-foreground leading-relaxed">{body}</p>
             </div>
@@ -170,7 +210,7 @@ export default function HomePage() {
         </div>
       </section>
 
-      {/* Coop list */}
+      {/* ── Coop list ────────────────────────────────────────────────── */}
       <section className="py-14">
         <div className="flex items-center justify-between mb-8">
           <div className="section-rule">
@@ -190,7 +230,7 @@ export default function HomePage() {
         {loading && (
           <div className="grid gap-4 sm:grid-cols-2">
             {[0, 1, 2].map((i) => (
-              <Skeleton key={i} className="h-32" />
+              <Skeleton key={i} className="h-32 bg-card" />
             ))}
           </div>
         )}
