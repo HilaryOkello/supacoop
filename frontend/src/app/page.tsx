@@ -54,8 +54,20 @@ export default function HomePage() {
     <div className="max-w-6xl mx-auto px-4 sm:px-6">
 
       {/* ── Hero ─────────────────────────────────────────────────────── */}
-      <section className="py-16 sm:py-28 border-b border-border">
-        <div className="flex flex-col lg:flex-row items-center gap-10 lg:gap-12">
+      <section className="relative py-16 sm:py-28 border-b border-border overflow-hidden">
+
+        {/* Art — background on mobile, right column on desktop */}
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img
+          src="/art.png"
+          alt=""
+          className="
+            absolute inset-0 m-auto w-72 h-72 object-contain opacity-10 pointer-events-none
+            lg:hidden
+          "
+        />
+
+        <div className="relative flex flex-col lg:flex-row items-center gap-10 lg:gap-12">
 
           {/* Left — text */}
           <div className="flex-1 min-w-0 w-full">
@@ -87,13 +99,13 @@ export default function HomePage() {
             </div>
           </div>
 
-          {/* Right — art: smaller centered on mobile, full column on desktop */}
-          <div className="flex lg:flex-1 items-center justify-center w-48 h-48 sm:w-64 sm:h-64 lg:w-auto lg:h-auto flex-shrink-0">
+          {/* Right — art full column, desktop only */}
+          <div className="hidden lg:flex flex-1 items-center justify-center">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
               src="/art.png"
               alt=""
-              className="w-full h-full object-contain opacity-90"
+              className="w-full h-auto max-w-full object-contain opacity-90"
             />
           </div>
 
