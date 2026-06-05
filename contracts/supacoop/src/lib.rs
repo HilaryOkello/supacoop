@@ -86,7 +86,7 @@ impl SupaCoop {
 
     // Views
     pub fn coop_status(env: Env, coop_id: u32) -> Result<CoopData, ContractError> {
-        insurance::coop_status(&env, coop_id)
+        payout::coop_status(&env, coop_id)
     }
 
     pub fn member_shares(
