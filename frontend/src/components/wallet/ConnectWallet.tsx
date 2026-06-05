@@ -9,9 +9,14 @@ export function ConnectWallet() {
 
   if (connected && address) {
     return (
-      <div className="flex items-center gap-3">
-        <span className="label-caps">{truncateAddress(address)}</span>
-        <Button variant="ghost" size="sm" onClick={disconnect}>
+      <div className="flex items-center gap-2">
+        <span className="label-caps hidden sm:block">{truncateAddress(address)}</span>
+        <Button
+          variant="outline"
+          size="sm"
+          onClick={disconnect}
+          className="border-destructive text-destructive hover:bg-destructive hover:text-white"
+        >
           Disconnect
         </Button>
       </div>

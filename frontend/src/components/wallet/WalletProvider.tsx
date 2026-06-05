@@ -9,6 +9,8 @@ import {
 } from "react";
 import { connectWallet, getAddressOrThrow, signXdr } from "@/lib/freighter";
 
+const DISCONNECTED_KEY = "supacoop_wallet_disconnected";
+
 interface WalletContextValue {
   address: string | null;
   connected: boolean;
@@ -24,8 +26,9 @@ export function WalletProvider({ children }: { children: React.ReactNode }) {
   const [address, setAddress] = useState<string | null>(null);
   const [connecting, setConnecting] = useState(false);
 
-  // Restore session if Freighter is already connected
+  // Auto-restore only if user hasn't explicitly disconnected
   useEffect(() => {
+    if (localStorage.getItem(DISCONNECTED_KEY)) return;
     getAddressOrThrow()
       .then(setAddress)
       .catch(() => {});
@@ -35,6 +38,7 @@ export function WalletProvider({ children }: { children: React.ReactNode }) {
     setConnecting(true);
     try {
       const addr = await connectWallet();
+      localStorage.removeItem(DISCONNECTED_KEY);
       setAddress(addr);
     } finally {
       setConnecting(false);
@@ -42,6 +46,7 @@ export function WalletProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const disconnect = useCallback(() => {
+    localStorage.setItem(DISCONNECTED_KEY, "1");
     setAddress(null);
   }, []);
 
