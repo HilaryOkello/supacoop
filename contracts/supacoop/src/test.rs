@@ -45,6 +45,30 @@ fn setup<'a>() -> Setup<'a> {
     Setup { env, client, admin, buyer, farmer1, farmer2, token, token_admin }
 }
 
+// Helper function for Insureance Pool tests.
+fn setup_coop_with_pool<'a>(s: &'a Setup<'a>) -> u32 {
+    let coop_id = s.client.create_coop(
+        &String::from_str(&s.env, "Coffee Co-op"),
+        &s.admin,
+        &s.token,
+        &1000, // 10% insurance
+    );
+    s.client.join_coop(&coop_id, &s.farmer1);
+    s.client.join_coop(&coop_id, &s.farmer2);
+
+    // Deposit 1000 USDC
+    let batch_id = s.client.deposit_payout(&coop_id, &s.buyer, &10_000_000_000);
+    s.client.register_delivery(&coop_id, &batch_id, &s.farmer1, &500);
+    s.client.register_delivery(&coop_id, &batch_id, &s.farmer2, &500);
+    s.client.finalize_batch(&coop_id, &batch_id);
+    // Pool should now hold 10% of 10_000_000_000 = 1_000_000_000 stroop (100 USDC)
+
+    s.client.claim(&coop_id, &batch_id, &s.farmer1);
+    s.client.claim(&coop_id, &batch_id, &s.farmer2);
+
+    coop_id
+}
+
 #[test]
 fn test_create_coop() {
     let s = setup();
@@ -160,4 +184,180 @@ fn test_claim_before_finalize_rejected() {
     // Not finalized yet
     let err = s.client.try_claim(&coop_id, &batch_id, &s.farmer1);
     assert!(err.is_err());
+}
+
+#[test]
+fn test_pool_balance_after_finalize() {
+    let s = setup();
+    let coop_id = setup_coop_with_pool(&s);
+    // 10% of 10_000_000_000 = 1_000_000_000
+    assert_eq!(s.client.pool_balance(&coop_id).unwrap(), 1_000_000_000);
+}
+ 
+#[test]
+fn test_file_and_approve_claim_happy_path() {
+    let s = setup();
+    let coop_id = setup_coop_with_pool(&s);
+ 
+    // farmer1 files a claim for 50 USDC (500_000_000 stroops)
+    let claim_amount: i128 = 500_000_000;
+    let claim_id = s.client.file_claim(
+        &coop_id,
+        &s.farmer1,
+        &claim_amount,
+        &String::from_str(&s.env, "Hailstorm destroyed crop"),
+    ).unwrap();
+    assert_eq!(claim_id, 0);
+ 
+    // Record farmer1 balance before payout
+    let token_client = token::Client::new(&s.env, &s.token);
+    let balance_before = token_client.balance(&s.farmer1);
+ 
+    // Admin approves
+    s.client.approve_claim(&coop_id, &claim_id).unwrap();
+ 
+    // farmer1 received the insurance payout
+    assert_eq!(
+        token_client.balance(&s.farmer1),
+        balance_before + claim_amount
+    );
+ 
+    // Pool reduced by claim amount
+    assert_eq!(
+        s.client.pool_balance(&coop_id).unwrap(),
+        1_000_000_000 - claim_amount
+    );
+}
+ 
+#[test]
+fn test_file_claim_increments_ids() {
+    let s = setup();
+    let coop_id = setup_coop_with_pool(&s);
+ 
+    let id0 = s.client.file_claim(
+        &coop_id,
+        &s.farmer1,
+        &100_000_000,
+        &String::from_str(&s.env, "Drought"),
+    ).unwrap();
+    let id1 = s.client.file_claim(
+        &coop_id,
+        &s.farmer2,
+        &200_000_000,
+        &String::from_str(&s.env, "Flooding"),
+    ).unwrap();
+    assert_eq!(id0, 0);
+    assert_eq!(id1, 1);
+}
+ 
+#[test]
+fn test_approve_claim_insufficient_pool() {
+    let s = setup();
+    let coop_id = setup_coop_with_pool(&s);
+ 
+    // File a claim larger than the pool (pool = 1_000_000_000)
+    let claim_id = s.client.file_claim(
+        &coop_id,
+        &s.farmer1,
+        &2_000_000_000, // 200 USDC — exceeds 100 USDC pool
+        &String::from_str(&s.env, "Total crop loss"),
+    ).unwrap();
+ 
+    let err = s.client.try_approve_claim(&coop_id, &claim_id);
+    assert!(err.is_err());
+ 
+    // Pool must be untouched
+    assert_eq!(s.client.pool_balance(&coop_id).unwrap(), 1_000_000_000);
+}
+ 
+#[test]
+fn test_double_approve_rejected() {
+    let s = setup();
+    let coop_id = setup_coop_with_pool(&s);
+ 
+    let claim_id = s.client.file_claim(
+        &coop_id,
+        &s.farmer1,
+        &100_000_000,
+        &String::from_str(&s.env, "Pest damage"),
+    ).unwrap();
+ 
+    s.client.approve_claim(&coop_id, &claim_id).unwrap();
+ 
+    // Second approval on same claim must fail
+    let err = s.client.try_approve_claim(&coop_id, &claim_id);
+    assert!(err.is_err());
+}
+ 
+#[test]
+fn test_file_claim_non_member_rejected() {
+    let s = setup();
+    let coop_id = setup_coop_with_pool(&s);
+ 
+    // outsider is not a member of this coop
+    let outsider = Address::generate(&s.env);
+    let err = s.client.try_file_claim(
+        &coop_id,
+        &outsider,
+        &100_000_000,
+        &String::from_str(&s.env, "Not a member"),
+    );
+    assert!(err.is_err());
+}
+ 
+#[test]
+fn test_approve_nonexistent_claim_rejected() {
+    let s = setup();
+    let coop_id = setup_coop_with_pool(&s);
+ 
+    // claim_id 99 was never filed
+    let err = s.client.try_approve_claim(&coop_id, &99);
+    assert!(err.is_err());
+}
+ 
+// View tests
+ 
+#[test]
+fn test_coop_status() {
+    let s = setup();
+    let coop_id = s.client.create_coop(
+        &String::from_str(&s.env, "Tea Co-op"),
+        &s.admin,
+        &s.token,
+        &250,
+    );
+    let status = s.client.coop_status(&coop_id).unwrap();
+    assert_eq!(status.insurance_bps, 250);
+    assert_eq!(status.active, true);
+    assert_eq!(status.admin, s.admin);
+}
+ 
+#[test]
+fn test_coop_status_not_found() {
+    let s = setup();
+    let err = s.client.try_coop_status(&99);
+    assert!(err.is_err());
+}
+ 
+#[test]
+fn test_member_shares_before_and_after_finalize() {
+    let s = setup();
+    let coop_id = s.client.create_coop(
+        &String::from_str(&s.env, "Maize Co-op"),
+        &s.admin,
+        &s.token,
+        &0,
+    );
+    s.client.join_coop(&coop_id, &s.farmer1);
+    let batch_id = s.client.deposit_payout(&coop_id, &s.buyer, &1_000_000_000);
+ 
+    // Before finalize: raw delivery quantity stored
+    s.client.register_delivery(&coop_id, &batch_id, &s.farmer1, &100);
+    let pre_shares = s.client.member_shares(&coop_id, &batch_id, &s.farmer1).unwrap();
+    assert_eq!(pre_shares, 100);
+ 
+    // After finalize: quantity rewritten to USDC share
+    s.client.finalize_batch(&coop_id, &batch_id);
+    let post_shares = s.client.member_shares(&coop_id, &batch_id, &s.farmer1).unwrap();
+    assert_eq!(post_shares, 1_000_000_000); // 100% of pool, 0 bps insurance
 }
