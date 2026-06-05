@@ -45,7 +45,7 @@ fn setup<'a>() -> Setup<'a> {
     Setup { env, client, admin, buyer, farmer1, farmer2, token, token_admin }
 }
 
-// Helper function for Insureance Pool tests.
+// Helper function for Insurance Pool tests.
 fn setup_coop_with_pool<'a>(s: &'a Setup<'a>) -> u32 {
     let coop_id = s.client.create_coop(
         &String::from_str(&s.env, "Coffee Co-op"),
@@ -341,7 +341,7 @@ fn test_coop_status_not_found() {
 }
  
 #[test]
-fn test_member_shares_before_and_after_finalize() {
+fn test_member_shares_before_finalize_errors() {
     let s = setup();
     let coop_id = s.client.create_coop(
         &String::from_str(&s.env, "Maize Co-op"),
@@ -351,14 +351,14 @@ fn test_member_shares_before_and_after_finalize() {
     );
     s.client.join_coop(&coop_id, &s.farmer1);
     let batch_id = s.client.deposit_payout(&coop_id, &s.buyer, &1_000_000_000);
- 
-    // Before finalize: raw delivery quantity stored
     s.client.register_delivery(&coop_id, &batch_id, &s.farmer1, &100);
-    let pre_shares = s.client.member_shares(&coop_id, &batch_id, &s.farmer1);
-    assert_eq!(pre_shares, 100);
- 
-    // After finalize: quantity rewritten to USDC share
+
+    // Before finalize: must error — value is not yet a USDC amount
+    let err = s.client.try_member_shares(&coop_id, &batch_id, &s.farmer1);
+    assert!(err.is_err());
+
+    // After finalize: returns USDC share
     s.client.finalize_batch(&coop_id, &batch_id);
-    let post_shares = s.client.member_shares(&coop_id, &batch_id, &s.farmer1);
-    assert_eq!(post_shares, 1_000_000_000); // 100% of pool, 0 bps insurance
+    let shares = s.client.member_shares(&coop_id, &batch_id, &s.farmer1);
+    assert_eq!(shares, 1_000_000_000); // 100% of pool, 0 bps insurance
 }
