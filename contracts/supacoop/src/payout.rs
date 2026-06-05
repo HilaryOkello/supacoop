@@ -1,4 +1,4 @@
-use soroban_sdk::{token, Address, Env, String};
+use soroban_sdk::{token, Address, Env, String, Vec};
 
 use crate::{
     error::ContractError,
@@ -75,7 +75,7 @@ pub fn register_delivery(
     let coop = storage::get_coop(env, coop_id).ok_or(ContractError::CoopNotFound)?;
     coop.admin.require_auth();
 
-    let batch = storage::get_batch(env, coop_id, batch_id).ok_or(ContractError::CoopNotFound)?;
+    let batch = storage::get_batch(env, coop_id, batch_id).ok_or(ContractError::BatchNotFound)?;
     if batch.finalized {
         return Err(ContractError::BatchAlreadyFinal);
     }
@@ -95,7 +95,7 @@ pub fn finalize_batch(env: &Env, coop_id: u32, batch_id: u32) -> Result<(), Cont
     coop.admin.require_auth();
 
     let mut batch =
-        storage::get_batch(env, coop_id, batch_id).ok_or(ContractError::CoopNotFound)?;
+        storage::get_batch(env, coop_id, batch_id).ok_or(ContractError::BatchNotFound)?;
     if batch.finalized {
         return Err(ContractError::BatchAlreadyFinal);
     }
@@ -143,7 +143,7 @@ pub fn claim(env: &Env, coop_id: u32, batch_id: u32, member: Address) -> Result<
     let coop = storage::get_coop(env, coop_id).ok_or(ContractError::CoopNotFound)?;
 
     let batch =
-        storage::get_batch(env, coop_id, batch_id).ok_or(ContractError::CoopNotFound)?;
+        storage::get_batch(env, coop_id, batch_id).ok_or(ContractError::BatchNotFound)?;
     if !batch.finalized {
         return Err(ContractError::BatchNotFinalized);
     }
@@ -182,4 +182,33 @@ pub fn join_coop(env: &Env, coop_id: u32, member: Address) -> Result<(), Contrac
     storage::set_members(env, coop_id, &members);
 
     Ok(())
+}
+
+// Views
+
+// Returns full CoopData for inspection
+pub fn coop_status(env: &Env, coop_id: u32) -> Result<CoopData, ContractError> {
+    storage::get_coop(env, coop_id).ok_or(ContractError::CoopNotFound)
+}
+
+// Returns USDC share of a member in a finalized batch.
+// Errors with BatchNotFinalized if called before finalize_batch — value is
+// only meaningful as a USDC amount after shares are computed.
+pub fn member_shares(
+    env: &Env,
+    coop_id: u32,
+    batch_id: u32,
+    member: Address,
+) -> Result<i128, ContractError> {
+    storage::get_coop(env, coop_id).ok_or(ContractError::CoopNotFound)?;
+    let batch = storage::get_batch(env, coop_id, batch_id).ok_or(ContractError::BatchNotFound)?;
+    if !batch.finalized {
+        return Err(ContractError::BatchNotFinalized);
+    }
+    Ok(storage::get_delivery(env, coop_id, batch_id, &member))
+}
+
+pub fn get_members(env: &Env, coop_id: u32) -> Result<Vec<Address>, ContractError> {
+    storage::get_coop(env, coop_id).ok_or(ContractError::CoopNotFound)?;
+    Ok(storage::get_members(env, coop_id))
 }

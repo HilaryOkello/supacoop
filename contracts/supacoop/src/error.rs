@@ -13,4 +13,5 @@ pub enum ContractError {
     ClaimNotFound = 8,
     AlreadyMember = 9,
     ClaimAlreadyPaid = 10,
+    BatchNotFound = 11,
 }
