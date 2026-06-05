@@ -54,11 +54,11 @@ export default function HomePage() {
     <div className="max-w-6xl mx-auto px-4 sm:px-6">
 
       {/* ── Hero ─────────────────────────────────────────────────────── */}
-      <section className="py-20 sm:py-28 border-b border-border">
-        <div className="flex items-center gap-12">
+      <section className="py-16 sm:py-28 border-b border-border">
+        <div className="flex flex-col lg:flex-row items-center gap-10 lg:gap-12">
 
           {/* Left — text */}
-          <div className="flex-1 min-w-0">
+          <div className="flex-1 min-w-0 w-full">
             <h1
               className="text-5xl sm:text-7xl font-normal leading-[1.05] mb-6 text-foreground"
               style={{ fontFamily: "var(--font-display)" }}
@@ -87,13 +87,13 @@ export default function HomePage() {
             </div>
           </div>
 
-          {/* Right — art, desktop only */}
-          <div className="hidden lg:flex flex-1 items-center justify-center min-w-0">
+          {/* Right — art: smaller centered on mobile, full column on desktop */}
+          <div className="flex lg:flex-1 items-center justify-center w-48 h-48 sm:w-64 sm:h-64 lg:w-auto lg:h-auto flex-shrink-0">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
               src="/art.png"
               alt=""
-              className="w-full h-auto max-w-full opacity-90 object-contain"
+              className="w-full h-full object-contain opacity-90"
             />
           </div>
 

@@ -1,8 +1,11 @@
 "use client";
 
 import { useWallet } from "./WalletProvider";
-import { truncateAddress } from "@/lib/freighter";
 import { Button } from "@/components/ui/button";
+
+function shortAddress(addr: string) {
+  return `${addr.slice(0, 4)}…${addr.slice(-4)}`;
+}
 
 export function ConnectWallet() {
   const { address, connected, connecting, connect, disconnect } = useWallet();
@@ -10,14 +13,19 @@ export function ConnectWallet() {
   if (connected && address) {
     return (
       <div className="flex items-center gap-2">
-        <span className="label-caps hidden sm:block">{truncateAddress(address)}</span>
+        {/* Address pill — visible on all sizes, shorter on mobile */}
+        <span className="label-caps text-foreground bg-muted px-2 py-1 rounded-sm text-[10px] tracking-wider">
+          <span className="sm:hidden">{shortAddress(address)}</span>
+          <span className="hidden sm:inline">{shortAddress(address)}</span>
+        </span>
         <Button
           variant="outline"
           size="sm"
           onClick={disconnect}
           className="border-destructive text-destructive hover:bg-destructive hover:text-white"
         >
-          Disconnect
+          <span className="sm:hidden">✕</span>
+          <span className="hidden sm:inline">Disconnect</span>
         </Button>
       </div>
     );
@@ -25,7 +33,8 @@ export function ConnectWallet() {
 
   return (
     <Button size="sm" onClick={connect} disabled={connecting}>
-      {connecting ? "Connecting…" : "Connect Wallet"}
+      <span className="sm:hidden">Connect</span>
+      <span className="hidden sm:inline">{connecting ? "Connecting…" : "Connect Wallet"}</span>
     </Button>
   );
 }
