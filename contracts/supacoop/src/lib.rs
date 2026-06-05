@@ -1,5 +1,5 @@
 #![no_std]
-use soroban_sdk::{contract, contractimpl, Address, Env, String};
+use soroban_sdk::{contract, contractimpl, Address, Env, String, Vec};
 
 pub mod error;
 pub mod insurance;
@@ -96,6 +96,10 @@ impl SupaCoop {
         member: Address,
     ) -> Result<i128, ContractError> {
         payout::member_shares(&env, coop_id, batch_id, member)
+    }
+
+    pub fn get_members(env: Env, coop_id: u32) -> Result<Vec<Address>, ContractError> {
+        payout::get_members(&env, coop_id)
     }
 }
 

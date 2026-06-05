@@ -1,4 +1,4 @@
-use soroban_sdk::{token, Address, Env, String};
+use soroban_sdk::{token, Address, Env, String, Vec};
 
 use crate::{
     error::ContractError,
@@ -206,4 +206,9 @@ pub fn member_shares(
         return Err(ContractError::BatchNotFinalized);
     }
     Ok(storage::get_delivery(env, coop_id, batch_id, &member))
+}
+
+pub fn get_members(env: &Env, coop_id: u32) -> Result<Vec<Address>, ContractError> {
+    storage::get_coop(env, coop_id).ok_or(ContractError::CoopNotFound)?;
+    Ok(storage::get_members(env, coop_id))
 }

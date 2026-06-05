@@ -186,6 +186,35 @@ fn test_claim_before_finalize_rejected() {
     assert!(err.is_err());
 }
 
+#[test]
+fn test_get_members() {
+    let s = setup();
+    let coop_id = s.client.create_coop(
+        &String::from_str(&s.env, "Maize Co-op"),
+        &s.admin,
+        &s.token,
+        &500,
+    );
+    // Founder auto-added on create
+    let members = s.client.get_members(&coop_id);
+    assert_eq!(members.len(), 1);
+
+    s.client.join_coop(&coop_id, &s.farmer1);
+    s.client.join_coop(&coop_id, &s.farmer2);
+
+    let members = s.client.get_members(&coop_id);
+    assert_eq!(members.len(), 3);
+    assert!(members.contains(&s.farmer1));
+    assert!(members.contains(&s.farmer2));
+}
+
+#[test]
+fn test_get_members_nonexistent_coop() {
+    let s = setup();
+    let err = s.client.try_get_members(&99);
+    assert!(err.is_err());
+}
+
 // Insurance tests
 #[test]
 fn test_pool_balance_after_finalize() {
