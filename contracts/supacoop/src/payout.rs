@@ -192,7 +192,7 @@ pub fn coop_status(env: &Env, coop_id: u32) -> Result<CoopData, ContractError> {
 }
 
 // Returns current USDC share of a member in a specific batch.
-pub fn member_share(
+pub fn member_shares(
     env: &Env,
     coop_id: u32,
     batch_id: u32,
