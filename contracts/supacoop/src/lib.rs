@@ -2,6 +2,7 @@
 use soroban_sdk::{contract, contractimpl, Address, Env, String};
 
 pub mod error;
+pub mod insurance;
 pub mod payout;
 pub mod storage;
 pub mod types;
@@ -68,7 +69,7 @@ impl SupaCoop {
         amount: i128,
         reason: String,
     ) -> Result<u32, ContractError> {
-        payout::file_claim(&env, coop_id, member, amount, reason)
+        insurance::file_claim(&env, coop_id, member, amount, reason)
     }
 
     pub fn approve_claim(
@@ -76,11 +77,16 @@ impl SupaCoop {
         coop_id: u32,
         claim_id: u32,
     ) -> Result<(), ContractError> {
-        payout::approve_claim(&env, coop_id, claim_id)
+        insurance::approve_claim(&env, coop_id, claim_id)
     }
 
     pub fn pool_balance(env: Env, coop_id: u32) -> Result<i128, ContractError> {
-        payout::pool_balance(&env, coop_id)
+        insurance::pool_balance(&env, coop_id)
+    }
+
+    // Views
+    pub fn coop_status(env: Env, coop_id: u32) -> Result<CoopData, ContractError> {
+        insurance::coop_status(&env, coop_id)
     }
 
     pub fn member_shares(
