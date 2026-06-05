@@ -23,8 +23,7 @@ export function CreateCoopForm() {
 
     const pct = parseFloat(insurancePct);
     if (!name.trim()) return setError("Name is required.");
-    if (isNaN(pct) || pct < 0 || pct > 50)
-      return setError("Insurance % must be 0–50.");
+    if (isNaN(pct) || pct < 0 || pct > 50) return setError("Insurance % must be 0–50.");
 
     setError(null);
     setSubmitting(true);
@@ -42,15 +41,8 @@ export function CreateCoopForm() {
   if (!connected) {
     return (
       <div className="text-center py-16">
-        <p className="label-caps text-muted-foreground mb-6">
-          Connect your wallet to launch a coop
-        </p>
-        <Button
-          onClick={connect}
-          className="label-caps bg-primary text-primary-foreground hover:bg-primary/90"
-        >
-          Connect Wallet
-        </Button>
+        <p className="text-muted-foreground mb-6">Connect your wallet to launch a coop</p>
+        <Button onClick={connect}>Connect Wallet</Button>
       </div>
     );
   }
@@ -58,7 +50,7 @@ export function CreateCoopForm() {
   return (
     <form onSubmit={handleSubmit} className="space-y-8">
       <div>
-        <label className="label-caps block mb-2">Cooperative Name</label>
+        <label className="label-caps block mb-2">Cooperative name</label>
         <Input
           value={name}
           onChange={(e) => setName(e.target.value)}
@@ -70,9 +62,9 @@ export function CreateCoopForm() {
 
       <div>
         <label className="label-caps block mb-2">
-          Insurance Pool %{" "}
-          <span className="text-muted-foreground normal-case font-normal">
-            (% of each payout auto-skimmed into shared pool)
+          Insurance pool %{" "}
+          <span className="text-muted-foreground normal-case font-normal tracking-normal">
+            — skimmed automatically from every payout
           </span>
         </label>
         <div className="flex items-center gap-3">
@@ -86,28 +78,22 @@ export function CreateCoopForm() {
             className="bg-card border-border text-foreground focus:border-primary text-lg py-6 w-32"
             disabled={submitting}
           />
-          <span className="label-caps text-muted-foreground">%</span>
+          <span className="text-muted-foreground">%</span>
         </div>
-        <p className="label-caps text-muted-foreground mt-2">
+        <p className="text-xs text-muted-foreground mt-2">
           Locked on-chain — cannot be changed after creation
         </p>
       </div>
 
       {error && (
         <Alert className="border-destructive bg-card">
-          <AlertDescription className="label-caps text-destructive">
-            {error}
-          </AlertDescription>
+          <AlertDescription className="text-destructive text-sm">{error}</AlertDescription>
         </Alert>
       )}
 
       <div className="h-px bg-border" />
 
-      <Button
-        type="submit"
-        disabled={submitting}
-        className="w-full label-caps bg-primary text-primary-foreground hover:bg-primary/90 py-6"
-      >
+      <Button type="submit" disabled={submitting} size="lg" className="w-full">
         {submitting ? "Waiting for Freighter…" : "Launch Cooperative"}
       </Button>
     </form>

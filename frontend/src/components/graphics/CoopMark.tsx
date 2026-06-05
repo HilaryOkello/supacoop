@@ -1,10 +1,9 @@
 /**
- * Refined cooperative emblem:
- * - Outer dashed compass ring with 24 tick marks
- * - Mid solid ring
- * - Hexagon (honeycomb / cooperative structure)
- * - Six member nodes at hexagon vertices with connecting arcs
- * - Prominent central plant / sprout
+ * Ubuntu mark — two arms rise from the base, arc inward, and meet at a
+ * shared centre point. From that meeting, leaves fan upward: what the
+ * collective makes possible.
+ *
+ * "I am because we are."
  */
 export function CoopMark({
   className = "",
@@ -15,18 +14,54 @@ export function CoopMark({
 }) {
   const cx = size / 2;
   const cy = size / 2;
+  const s = size / 480; // scale factor
 
-  const outerR   = cx - 12;
-  const midR     = cx * 0.72;
-  const hexR     = cx * 0.50;
-  const innerR   = cx * 0.28;
-  const plantH   = cx * 0.42; // how tall the plant grows above centre
+  // ── Shared meeting point (where arms converge, leaves emerge) ──────
+  const mx = cx;
+  const my = cy + 60 * s;
 
-  // Hexagon points
-  const hexPoints = Array.from({ length: 6 }).map((_, i) => {
-    const angle = (i * 60 - 90) * (Math.PI / 180);
-    return { x: cx + hexR * Math.cos(angle), y: cy + hexR * Math.sin(angle) };
-  });
+  // ── Leaf helper ───────────────────────────────────────────────────
+  // Draws a filled teardrop leaf from base (bx,by) at `angleDeg` from
+  // vertical (0 = straight up), with given length and width.
+  function leaf(
+    bx: number,
+    by: number,
+    angleDeg: number,
+    len: number,
+    w: number,
+  ) {
+    const θ = (angleDeg - 90) * (Math.PI / 180); // 0° = upward
+    const ax = Math.cos(θ);   // axis unit x
+    const ay = Math.sin(θ);   // axis unit y
+    const px = -ay;           // perp unit x
+    const py = ax;            // perp unit y
+    const tx = bx + len * ax;
+    const ty = by + len * ay;
+    const hw = w / 2;
+
+    // Control points create a plump-belly taper from base to tip
+    const c1x = bx + 0.28 * len * ax + hw * px;
+    const c1y = by + 0.28 * len * ay + hw * py;
+    const c2x = bx + 0.72 * len * ax + hw * px;
+    const c2y = by + 0.72 * len * ay + hw * py;
+    const c3x = bx + 0.72 * len * ax - hw * px;
+    const c3y = by + 0.72 * len * ay - hw * py;
+    const c4x = bx + 0.28 * len * ax - hw * px;
+    const c4y = by + 0.28 * len * ay - hw * py;
+
+    return `M ${bx} ${by}
+      C ${c1x} ${c1y} ${c2x} ${c2y} ${tx} ${ty}
+      C ${c3x} ${c3y} ${c4x} ${c4y} ${bx} ${by} Z`;
+  }
+
+  // ── Leaves: 5 fanning upward from meeting point ───────────────────
+  const leaves = [
+    { angle: -36, len: 155 * s, w: 46 * s },
+    { angle: -18, len: 180 * s, w: 55 * s },
+    { angle: 0,   len: 198 * s, w: 58 * s },
+    { angle: 18,  len: 180 * s, w: 55 * s },
+    { angle: 36,  len: 155 * s, w: 46 * s },
+  ];
 
   return (
     <svg
@@ -38,121 +73,95 @@ export function CoopMark({
       className={className}
     >
       <defs>
-        <filter id="glow" x="-20%" y="-20%" width="140%" height="140%">
-          <feGaussianBlur stdDeviation="6" result="blur" />
+        <filter id="ubuntu-glow" x="-50%" y="-50%" width="200%" height="200%">
+          <feGaussianBlur stdDeviation="5" result="b" />
           <feMerge>
-            <feMergeNode in="blur" />
+            <feMergeNode in="b" />
             <feMergeNode in="SourceGraphic" />
           </feMerge>
         </filter>
       </defs>
 
-      {/* ── Outer compass ring ─────────────────────────────── */}
-      <circle cx={cx} cy={cy} r={outerR}
-        stroke="currentColor" strokeWidth="1" strokeDasharray="3 5" opacity="0.25" />
+      {/* ── Faint outer reference circle ──────────────────────────── */}
+      <circle
+        cx={cx} cy={cy} r={size * 0.45}
+        stroke="currentColor" strokeWidth="0.75"
+        strokeDasharray="2 10" opacity="0.16"
+      />
 
-      {/* 24 compass ticks */}
-      {Array.from({ length: 24 }).map((_, i) => {
-        const angle = (i * 15 * Math.PI) / 180;
-        const major = i % 6 === 0;
-        const minor = i % 3 === 0;
-        const len = major ? 12 : minor ? 7 : 4;
-        const r1 = outerR;
-        const r2 = outerR - len;
+      {/* ── Left arm — rises from lower-left, sweeps inward to meet ── */}
+      <path
+        d={`M ${55*s} ${455*s}
+            C ${30*s}  ${355*s}
+              ${110*s} ${280*s}
+              ${mx - 10*s} ${my}`}
+        stroke="currentColor"
+        strokeWidth={7 * s}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        opacity="0.80"
+      />
+
+      {/* ── Right arm — mirror ─────────────────────────────────────── */}
+      <path
+        d={`M ${425*s} ${455*s}
+            C ${450*s} ${355*s}
+              ${370*s} ${280*s}
+              ${mx + 10*s} ${my}`}
+        stroke="currentColor"
+        strokeWidth={7 * s}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        opacity="0.80"
+      />
+
+      {/* ── Small "hand" arc where the two arms nearly touch ─────── */}
+      <path
+        d={`M ${mx - 28*s} ${my - 4*s}
+            Q ${mx} ${my + 16*s}
+              ${mx + 28*s} ${my - 4*s}`}
+        stroke="currentColor"
+        strokeWidth={3.5 * s}
+        strokeLinecap="round"
+        opacity="0.50"
+      />
+
+      {/* ── Leaves fanning upward from the meeting point ─────────── */}
+      {leaves.map(({ angle, len, w }, i) => (
+        <path
+          key={i}
+          d={leaf(mx, my, angle, len, w)}
+          fill="currentColor"
+          fillOpacity="0.14"
+          stroke="currentColor"
+          strokeWidth={2.5 * s}
+          strokeLinejoin="round"
+          strokeLinecap="round"
+          opacity="0.75"
+        />
+      ))}
+
+      {/* ── Centre meeting dot — glowing point of convergence ─────── */}
+      <circle
+        cx={mx} cy={my} r={6 * s}
+        fill="currentColor" opacity="0.95"
+        filter="url(#ubuntu-glow)"
+      />
+
+      {/* ── Leaf tip dots — each leaf's reach ─────────────────────── */}
+      {leaves.map(({ angle, len }, i) => {
+        const θ = (angle - 90) * (Math.PI / 180);
         return (
-          <line key={i}
-            x1={cx + r1 * Math.cos(angle)} y1={cy + r1 * Math.sin(angle)}
-            x2={cx + r2 * Math.cos(angle)} y2={cy + r2 * Math.sin(angle)}
-            stroke="currentColor"
-            strokeWidth={major ? 1.5 : 0.75}
-            opacity={major ? 0.55 : minor ? 0.35 : 0.18}
+          <circle
+            key={`tip-${i}`}
+            cx={mx + len * Math.cos(θ)}
+            cy={my + len * Math.sin(θ)}
+            r={3.5 * s}
+            fill="currentColor"
+            opacity="0.45"
           />
         );
       })}
-
-      {/* ── Mid ring ───────────────────────────────────────── */}
-      <circle cx={cx} cy={cy} r={midR}
-        stroke="currentColor" strokeWidth="1.5" opacity="0.35" />
-
-      {/* ── Hexagon ────────────────────────────────────────── */}
-      <polygon
-        points={hexPoints.map(p => `${p.x},${p.y}`).join(" ")}
-        stroke="currentColor" strokeWidth="1.5" opacity="0.50"
-      />
-
-      {/* Member nodes at hexagon vertices */}
-      {hexPoints.map((p, i) => (
-        <circle key={i} cx={p.x} cy={p.y} r={5}
-          fill="currentColor" opacity="0.65" />
-      ))}
-
-      {/* Spokes from centre to each node */}
-      {hexPoints.map((p, i) => (
-        <line key={`s${i}`}
-          x1={cx} y1={cy} x2={p.x} y2={p.y}
-          stroke="currentColor" strokeWidth="0.75" opacity="0.20" />
-      ))}
-
-      {/* ── Inner ring ─────────────────────────────────────── */}
-      <circle cx={cx} cy={cy} r={innerR}
-        stroke="currentColor" strokeWidth="1" opacity="0.40" />
-
-      {/* ── Central plant / sprout ─────────────────────────── */}
-      {/* Main stem — tall, prominent */}
-      <line x1={cx} y1={cy + innerR * 0.5}
-            x2={cx} y2={cy - plantH}
-        stroke="currentColor" strokeWidth="2.5"
-        strokeLinecap="round" opacity="0.90"
-        filter="url(#glow)"
-      />
-
-      {/* Lower-left leaf */}
-      <path
-        d={`M ${cx} ${cy - plantH * 0.20}
-            C ${cx - cx*0.12} ${cy - plantH * 0.38}
-              ${cx - cx*0.16} ${cy - plantH * 0.52}
-              ${cx} ${cy - plantH * 0.46}`}
-        stroke="currentColor" strokeWidth="2" strokeLinecap="round"
-        fill="none" opacity="0.80"
-      />
-      {/* Lower-right leaf */}
-      <path
-        d={`M ${cx} ${cy - plantH * 0.20}
-            C ${cx + cx*0.12} ${cy - plantH * 0.38}
-              ${cx + cx*0.16} ${cy - plantH * 0.52}
-              ${cx} ${cy - plantH * 0.46}`}
-        stroke="currentColor" strokeWidth="2" strokeLinecap="round"
-        fill="none" opacity="0.80"
-      />
-
-      {/* Upper-left leaf */}
-      <path
-        d={`M ${cx} ${cy - plantH * 0.55}
-            C ${cx - cx*0.10} ${cy - plantH * 0.68}
-              ${cx - cx*0.13} ${cy - plantH * 0.80}
-              ${cx} ${cy - plantH * 0.75}`}
-        stroke="currentColor" strokeWidth="1.75" strokeLinecap="round"
-        fill="none" opacity="0.72"
-      />
-      {/* Upper-right leaf */}
-      <path
-        d={`M ${cx} ${cy - plantH * 0.55}
-            C ${cx + cx*0.10} ${cy - plantH * 0.68}
-              ${cx + cx*0.13} ${cy - plantH * 0.80}
-              ${cx} ${cy - plantH * 0.75}`}
-        stroke="currentColor" strokeWidth="1.75" strokeLinecap="round"
-        fill="none" opacity="0.72"
-      />
-
-      {/* Top bud — glowing dot */}
-      <circle cx={cx} cy={cy - plantH} r={5}
-        fill="currentColor" opacity="1"
-        filter="url(#glow)"
-      />
-
-      {/* Centre dot */}
-      <circle cx={cx} cy={cy} r={4}
-        fill="currentColor" opacity="0.80" />
     </svg>
   );
 }

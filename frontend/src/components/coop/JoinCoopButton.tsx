@@ -18,20 +18,14 @@ export function JoinCoopButton({ coopId, onJoined }: JoinCoopButtonProps) {
 
   if (!connected) {
     return (
-      <Button
-        onClick={connect}
-        variant="outline"
-        className="label-caps border-primary text-primary hover:bg-primary hover:text-primary-foreground"
-      >
-        Connect to Join
+      <Button variant="outline" onClick={connect}>
+        Connect to join
       </Button>
     );
   }
 
   if (joined) {
-    return (
-      <span className="label-caps text-primary">✓ Joined</span>
-    );
+    return <span className="label-caps text-primary">✓ Joined</span>;
   }
 
   async function handleJoin() {
@@ -56,16 +50,10 @@ export function JoinCoopButton({ coopId, onJoined }: JoinCoopButtonProps) {
 
   return (
     <div className="flex items-center gap-3">
-      <Button
-        onClick={handleJoin}
-        disabled={joining}
-        className="label-caps bg-primary text-primary-foreground hover:bg-primary/90"
-      >
+      <Button onClick={handleJoin} disabled={joining}>
         {joining ? "Joining…" : "Join Cooperative"}
       </Button>
-      {error && (
-        <span className="label-caps text-destructive text-xs">{error}</span>
-      )}
+      {error && <span className="text-destructive text-xs">{error}</span>}
     </div>
   );
 }

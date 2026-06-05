@@ -4,6 +4,7 @@ import { use } from "react";
 import Link from "next/link";
 import { useCoop } from "@/hooks/useCoop";
 import { JoinCoopButton } from "@/components/coop/JoinCoopButton";
+import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
@@ -79,11 +80,8 @@ export default function CoopPage({ params }: PageProps) {
       {/* Actions */}
       <div className="flex flex-wrap items-center gap-4 mb-10">
         <JoinCoopButton coopId={coopId} onJoined={refetch} />
-        <Link
-          href={`/coop/${coopId}/insurance`}
-          className="label-caps text-muted-foreground hover:text-primary transition-colors border-b border-transparent hover:border-primary"
-        >
-          Insurance Pool →
+        <Link href={`/coop/${coopId}/insurance`}>
+          <Button variant="ghost" size="sm">Insurance Pool →</Button>
         </Link>
       </div>
 

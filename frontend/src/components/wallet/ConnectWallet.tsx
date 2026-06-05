@@ -10,15 +10,8 @@ export function ConnectWallet() {
   if (connected && address) {
     return (
       <div className="flex items-center gap-3">
-        <span className="label-caps text-muted-foreground">
-          {truncateAddress(address)}
-        </span>
-        <Button
-          variant="ghost"
-          size="sm"
-          onClick={disconnect}
-          className="label-caps text-muted-foreground hover:text-foreground"
-        >
+        <span className="label-caps">{truncateAddress(address)}</span>
+        <Button variant="ghost" size="sm" onClick={disconnect}>
           Disconnect
         </Button>
       </div>
@@ -26,11 +19,7 @@ export function ConnectWallet() {
   }
 
   return (
-    <Button
-      onClick={connect}
-      disabled={connecting}
-      className="label-caps bg-primary text-primary-foreground hover:bg-primary/90"
-    >
+    <Button size="sm" onClick={connect} disabled={connecting}>
       {connecting ? "Connecting…" : "Connect Wallet"}
     </Button>
   );
