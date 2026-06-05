@@ -7,15 +7,14 @@ export function Navbar() {
   return (
     <header className="border-b-2 border-primary bg-background sticky top-0 z-50">
       <div className="max-w-6xl mx-auto px-4 sm:px-6 flex items-center justify-between h-14">
-        <Link href="/" className="flex items-center gap-3">
+        <Link href="/" className="flex items-center gap-2">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src="/art.png" alt="" className="h-9 w-9 object-contain" />
           <span
             className="text-2xl text-primary leading-none"
             style={{ fontFamily: "var(--font-display)" }}
           >
             SupaCoop
-          </span>
-          <span className="hidden sm:block label-caps border-l border-border pl-3">
-            On Stellar
           </span>
         </Link>
 
