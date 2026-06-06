@@ -1,0 +1,42 @@
+import {
+  getAddress,
+  isConnected,
+  requestAccess,
+  signTransaction,
+} from "@stellar/freighter-api";
+import { NETWORK_PASSPHRASE } from "./constants";
+
+export async function connectWallet(): Promise<string> {
+  const connected = await isConnected();
+  if (!connected) {
+    throw new Error("Freighter not installed. Install it at freighter.app.");
+  }
+  const accessResult = await requestAccess();
+  if (accessResult.error) {
+    throw new Error(accessResult.error);
+  }
+  return getAddressOrThrow();
+}
+
+export async function getAddressOrThrow(): Promise<string> {
+  const result = await getAddress();
+  if (result.error) {
+    throw new Error(result.error);
+  }
+  return result.address;
+}
+
+export async function signXdr(xdr: string): Promise<string> {
+  const result = await signTransaction(xdr, {
+    networkPassphrase: NETWORK_PASSPHRASE,
+  });
+  if (result.error) {
+    throw new Error(result.error);
+  }
+  return result.signedTxXdr;
+}
+
+export function truncateAddress(address: string): string {
+  if (!address) return "";
+  return `${address.slice(0, 4)}…${address.slice(-4)}`;
+}

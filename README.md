@@ -50,14 +50,31 @@ make deploy
 
 # 4. Configure frontend
 cp frontend/.env.local.example frontend/.env.local
-# paste CONTRACT_ID from contracts/supacoop/contract_id.txt
+# Open frontend/.env.local and paste the CONTRACT_ID from contracts/supacoop/contract_id.txt
 
 # 5. Generate TypeScript bindings
 make bindings
 
 # 6. Start frontend
 make frontend-dev
+# → http://localhost:3000
 ```
+
+## Running the frontend only
+
+If the contract is already deployed and you have a `CONTRACT_ID`:
+
+```bash
+cd frontend
+cp .env.local.example .env.local
+# Set NEXT_PUBLIC_CONTRACT_ID in .env.local
+
+npm install
+npm run dev
+# → http://localhost:3000
+```
+
+Install [Freighter](https://freighter.app) browser extension and switch it to **Testnet** before connecting.
 
 ## Commands
 
