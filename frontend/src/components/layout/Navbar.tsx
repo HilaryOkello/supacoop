@@ -20,6 +20,12 @@ export function Navbar() {
 
         <nav className="flex items-center gap-6">
           <Link
+            href="/coops"
+            className="label-caps text-muted-foreground hover:text-foreground transition-colors hidden sm:block"
+          >
+            Coops
+          </Link>
+          <Link
             href="/demo"
             className="label-caps text-muted-foreground hover:text-foreground transition-colors hidden sm:block"
           >
