@@ -25,54 +25,33 @@ export default function InsurancePage({ params }: PageProps) {
 
   const { address, connected, connect } = useWallet();
   const { coop, loading: coopLoading, error: coopError } = useCoop(coopId);
-  const { poolBalance, loading: poolLoading, error: poolError, refetch } = useInsurance(coopId);
+  const { poolBalance, claims, batches, loading: poolLoading, error: poolError, refetch } = useInsurance(coopId);
 
-  // File claim form state
   const [claimAmount, setClaimAmount] = useState("");
   const [claimReason, setClaimReason] = useState("");
   const [filingClaim, setFilingClaim] = useState(false);
   const [fileError, setFileError] = useState<string | null>(null);
   const [fileSuccess, setFileSuccess] = useState<string | null>(null);
-
-  // Approve claim form state
-  const [claimId, setClaimId] = useState("");
-  const [approvingClaim, setApprovingClaim] = useState(false);
+  const [approvingId, setApprovingId] = useState<number | null>(null);
   const [approveError, setApproveError] = useState<string | null>(null);
-  const [approveSuccess, setApproveSuccess] = useState<string | null>(null);
 
   const isAdmin = address && coop && address === coop.admin;
   const loading = coopLoading || poolLoading;
   const error = coopError ?? poolError;
 
-  // ── File claim ──────────────────────────────────────────────────────────────
-
   async function handleFileClaim(e: React.FormEvent) {
     e.preventDefault();
     if (!address) return;
-
     const amount = parseFloat(claimAmount);
-    if (isNaN(amount) || amount <= 0) {
-      return setFileError("Enter a valid claim amount.");
-    }
-    if (!claimReason.trim()) {
-      return setFileError("Reason is required.");
-    }
+    if (isNaN(amount) || amount <= 0) return setFileError("Enter a valid claim amount.");
+    if (!claimReason.trim()) return setFileError("Reason is required.");
     const stroops = usdcToStroops(amount);
-    if (stroops > poolBalance) {
-      return setFileError(
-        `Claim exceeds pool balance of ${stroopsToUsdc(poolBalance)} USDC.`
-      );
-    }
-
-    setFileError(null);
-    setFileSuccess(null);
-    setFilingClaim(true);
-
+    if (stroops > poolBalance) return setFileError(`Claim exceeds pool balance of ${stroopsToUsdc(poolBalance)} USDC.`);
+    setFileError(null); setFileSuccess(null); setFilingClaim(true);
     try {
       await fileClaim(address, coopId, stroops, claimReason.trim());
-      setFileSuccess("Claim filed successfully. The admin will review it.");
-      setClaimAmount("");
-      setClaimReason("");
+      setFileSuccess("Claim filed. The admin will review it.");
+      setClaimAmount(""); setClaimReason("");
       refetch();
     } catch (e: unknown) {
       setFileError(e instanceof Error ? e.message : "Transaction failed.");
@@ -81,43 +60,18 @@ export default function InsurancePage({ params }: PageProps) {
     }
   }
 
-  // ── Approve claim ───────────────────────────────────────────────────────────
-
-  async function handleApproveClaim(e: React.FormEvent) {
-    e.preventDefault();
+  async function handleApproveClaim(claimId: number) {
     if (!address) return;
-
-    const id = parseInt(claimId, 10);
-    if (isNaN(id) || id < 0) {
-      return setApproveError("Enter a valid claim ID.");
-    }
-
-    setApproveError(null);
-    setApproveSuccess(null);
-    setApprovingClaim(true);
-
+    setApproveError(null); setApprovingId(claimId);
     try {
-      await approveClaim(address, coopId, id);
-      setApproveSuccess(`Claim #${id} approved. USDC sent to claimant.`);
-      setClaimId("");
+      await approveClaim(address, coopId, claimId);
       refetch();
     } catch (e: unknown) {
-      const msg = e instanceof Error ? e.message : "Transaction failed.";
-      if (msg.includes("ClaimNotFound")) {
-        setApproveError(`Claim #${id} not found.`);
-      } else if (msg.includes("ClaimAlreadyPaid")) {
-        setApproveError(`Claim #${id} has already been paid out.`);
-      } else if (msg.includes("InsufficientPool")) {
-        setApproveError("Pool balance is too low to cover this claim.");
-      } else {
-        setApproveError(msg);
-      }
+      setApproveError(e instanceof Error ? e.message : "Transaction failed.");
     } finally {
-      setApprovingClaim(false);
+      setApprovingId(null);
     }
   }
-
-  // ── Render ──────────────────────────────────────────────────────────────────
 
   if (loading) {
     return (
@@ -141,56 +95,37 @@ export default function InsurancePage({ params }: PageProps) {
     );
   }
 
+  const pendingClaims = claims.filter((c) => !c.paid);
+  const settledClaims = claims.filter((c) => c.paid);
+  const totalPaidOut = settledClaims.reduce((sum, c) => sum + c.amount, 0n);
+
   return (
     <div className="max-w-4xl mx-auto px-4 sm:px-6 py-12">
       {/* Header */}
       <div className="mb-2">
-        <Link
-          href={`/coop/${coopId}`}
-          className="label-caps text-muted-foreground hover:text-primary transition-colors"
-        >
+        <Link href={`/coop/${coopId}`} className="label-caps text-muted-foreground hover:text-primary transition-colors">
           ← {coop.name}
         </Link>
       </div>
       <div className="mb-8">
-        <p className="label-caps text-muted-foreground mb-1">
-          Coop #{coopId} · Insurance
-        </p>
-        <h1
-          className="text-6xl sm:text-8xl text-foreground leading-none"
-          style={{ fontFamily: "var(--font-display)" }}
-        >
+        <p className="label-caps text-muted-foreground mb-1">Coop #{coopId} · Insurance</p>
+        <h1 className="text-6xl sm:text-8xl text-foreground leading-none" style={{ fontFamily: "var(--font-display)" }}>
           Pool
         </h1>
         <div className="h-px bg-primary mt-4" />
       </div>
 
-      {/* Pool stats */}
-      <div className="grid grid-cols-2 sm:grid-cols-3 gap-px bg-border mb-10">
+      {/* Stats */}
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-px bg-border mb-10">
         {[
-          {
-            label: "Pool Balance",
-            value: `${stroopsToUsdc(poolBalance)} USDC`,
-            highlight: true,
-          },
-          {
-            label: "Insurance Rate",
-            value: `${(coop.insurance_bps / 100).toFixed(1)}%`,
-            highlight: false,
-          },
-          {
-            label: "Admin",
-            value: truncateAddress(coop.admin),
-            highlight: false,
-          },
+          { label: "Pool Balance", value: `${stroopsToUsdc(poolBalance)} USDC`, highlight: true },
+          { label: "Insurance Rate", value: `${(coop.insurance_bps / 100).toFixed(1)}%` },
+          { label: "Total Paid Out", value: `${stroopsToUsdc(totalPaidOut)} USDC` },
+          { label: "Pending Claims", value: String(pendingClaims.length) },
         ].map(({ label, value, highlight }) => (
           <div key={label} className="bg-card px-4 py-5">
             <p className="label-caps text-muted-foreground mb-1">{label}</p>
-            <p
-              className={`font-mono text-sm font-semibold ${
-                highlight ? "text-primary text-lg" : "text-foreground"
-              }`}
-            >
+            <p className={`font-mono text-sm font-semibold ${highlight ? "text-primary text-lg" : "text-foreground"}`}>
               {value}
             </p>
           </div>
@@ -201,90 +136,126 @@ export default function InsurancePage({ params }: PageProps) {
       <div className="bg-card border border-border rounded-sm px-6 py-5 mb-10">
         <p className="label-caps text-muted-foreground mb-3">How it works</p>
         <ul className="space-y-2 text-sm text-muted-foreground">
-          <li>
-            <span className="text-foreground font-semibold">Auto-funded —</span>{" "}
-            {(coop.insurance_bps / 100).toFixed(1)}% is skimmed from every payout
-            batch into this pool.
-          </li>
-          <li>
-            <span className="text-foreground font-semibold">File a claim —</span>{" "}
-            Any coop member can file a claim with an amount and reason.
-          </li>
-          <li>
-            <span className="text-foreground font-semibold">
-              Admin approves —
-            </span>{" "}
-            The coop admin reviews and approves claims. USDC is sent immediately
-            on approval.
-          </li>
+          <li><span className="text-foreground font-semibold">Auto-funded —</span>{" "}{(coop.insurance_bps / 100).toFixed(1)}% is skimmed from every payout batch into this pool.</li>
+          <li><span className="text-foreground font-semibold">File a claim —</span>{" "}Any member can file a claim with an amount and reason.</li>
+          <li><span className="text-foreground font-semibold">Admin approves —</span>{" "}The coop admin reviews and approves. USDC is sent immediately on approval.</li>
         </ul>
       </div>
 
       <Separator className="bg-border mb-10" />
+
+      {/* Payout Batches */}
+      <div className="mb-10">
+        <div className="section-rule mb-6">
+          <span className="label-caps">Payout Batches</span>
+        </div>
+        {batches.length === 0 ? (
+          <p className="text-sm text-muted-foreground">No batches yet.</p>
+        ) : (
+          <div className="divide-y divide-border border border-border rounded-sm">
+            {batches.map((b) => (
+              <div key={b.id} className="flex items-center justify-between px-4 py-3 gap-4">
+                <div className="min-w-0">
+                  <p className="label-caps text-muted-foreground mb-0.5">Batch #{b.id}</p>
+                  <p className="text-sm text-foreground font-mono">
+                    {stroopsToUsdc(b.total_usdc)} USDC
+                    <span className="text-muted-foreground"> — insurance cut: {stroopsToUsdc(b.insurance_paid)} USDC</span>
+                  </p>
+                  <p className="text-xs text-muted-foreground mt-0.5">Buyer: {truncateAddress(String(b.buyer))}</p>
+                </div>
+                <Badge variant={b.finalized ? "default" : "secondary"} className="shrink-0 label-caps">
+                  {b.finalized ? "Finalized" : "Open"}
+                </Badge>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+
+      <Separator className="bg-border mb-10" />
+
+      {/* Pending Claims — admin action */}
+      {isAdmin && pendingClaims.length > 0 && (
+        <>
+          <div className="mb-10">
+            <div className="section-rule mb-2">
+              <span className="label-caps">Pending Claims</span>
+              <Badge variant="secondary" className="ml-3 label-caps text-muted-foreground">Admin only</Badge>
+            </div>
+            <p className="text-sm text-muted-foreground mb-6">Approve to transfer USDC from the pool to the claimant immediately.</p>
+            {approveError && (
+              <Alert className="border-destructive bg-card mb-4">
+                <AlertDescription className="text-destructive text-sm">{approveError}</AlertDescription>
+              </Alert>
+            )}
+            <div className="divide-y divide-border border border-border rounded-sm">
+              {pendingClaims.map((c) => (
+                <div key={c.id} className="flex items-center justify-between px-4 py-3 gap-4">
+                  <div className="min-w-0">
+                    <p className="label-caps text-muted-foreground mb-0.5">Claim #{c.id} · {stroopsToUsdc(c.amount)} USDC</p>
+                    <p className="text-sm text-foreground">{c.reason}</p>
+                    <p className="text-xs text-muted-foreground font-mono mt-0.5">{truncateAddress(String(c.member))}</p>
+                  </div>
+                  <Button
+                    size="sm"
+                    onClick={() => handleApproveClaim(c.id)}
+                    disabled={approvingId === c.id}
+                  >
+                    {approvingId === c.id ? "…" : "Approve"}
+                  </Button>
+                </div>
+              ))}
+            </div>
+          </div>
+          <Separator className="bg-border mb-10" />
+        </>
+      )}
 
       {/* File a claim */}
       <div className="mb-10">
         <div className="section-rule mb-6">
           <span className="label-caps">File a Claim</span>
         </div>
-
         {!connected ? (
           <div className="text-center py-8">
-            <p className="text-muted-foreground mb-4 text-sm">
-              Connect your wallet to file a claim
-            </p>
-            <Button onClick={connect} variant="outline">
-              Connect Wallet
-            </Button>
+            <p className="text-muted-foreground mb-4 text-sm">Connect your wallet to file a claim</p>
+            <Button onClick={connect} variant="outline">Connect Wallet</Button>
           </div>
         ) : (
           <form onSubmit={handleFileClaim} className="space-y-6 max-w-md">
             <div>
               <label className="label-caps block mb-2">
-                Claim amount{" "}
-                <span className="text-muted-foreground normal-case font-normal tracking-normal">
-                  (USDC)
-                </span>
+                Claim amount <span className="text-muted-foreground normal-case font-normal tracking-normal">(USDC)</span>
               </label>
               <Input
-                type="number"
-                min="0.01"
-                step="0.01"
+                type="number" min="0.01" step="0.01"
                 value={claimAmount}
                 onChange={(e) => setClaimAmount(e.target.value)}
                 placeholder={`Max ${stroopsToUsdc(poolBalance)}`}
-                className="bg-card border-border text-foreground placeholder:text-muted-foreground focus:border-primary"
+                className="bg-card border-border text-foreground placeholder:text-muted-foreground"
                 disabled={filingClaim}
               />
             </div>
-
             <div>
               <label className="label-caps block mb-2">Reason</label>
               <Input
                 value={claimReason}
                 onChange={(e) => setClaimReason(e.target.value)}
                 placeholder="e.g. Hailstorm destroyed crop"
-                className="bg-card border-border text-foreground placeholder:text-muted-foreground focus:border-primary"
+                className="bg-card border-border text-foreground placeholder:text-muted-foreground"
                 disabled={filingClaim}
               />
             </div>
-
             {fileError && (
               <Alert className="border-destructive bg-card">
-                <AlertDescription className="text-destructive text-sm">
-                  {fileError}
-                </AlertDescription>
+                <AlertDescription className="text-destructive text-sm">{fileError}</AlertDescription>
               </Alert>
             )}
-
             {fileSuccess && (
               <Alert className="border-primary bg-card">
-                <AlertDescription className="text-primary text-sm">
-                  {fileSuccess}
-                </AlertDescription>
+                <AlertDescription className="text-primary text-sm">{fileSuccess}</AlertDescription>
               </Alert>
             )}
-
             <Button type="submit" disabled={filingClaim}>
               {filingClaim ? "Waiting for Freighter…" : "File Claim"}
             </Button>
@@ -292,77 +263,29 @@ export default function InsurancePage({ params }: PageProps) {
         )}
       </div>
 
-      <Separator className="bg-border mb-10" />
-
-      {/* Approve claim — admin only */}
-      <div className="mb-10">
-        <div className="section-rule mb-2">
-          <span className="label-caps">Approve a Claim</span>
-          <Badge
-            variant="secondary"
-            className="ml-3 label-caps text-muted-foreground"
-          >
-            Admin only
-          </Badge>
-        </div>
-        <p className="text-sm text-muted-foreground mb-6">
-          Enter the claim ID returned when the member filed their claim.
-        </p>
-
-        {!connected ? (
-          <div className="text-center py-8">
-            <p className="text-muted-foreground mb-4 text-sm">
-              Connect your wallet to approve claims
-            </p>
-            <Button onClick={connect} variant="outline">
-              Connect Wallet
-            </Button>
-          </div>
-        ) : !isAdmin ? (
-          <Alert className="border-border bg-card max-w-md">
-            <AlertDescription className="label-caps text-muted-foreground">
-              Only {truncateAddress(coop.admin)} can approve claims for this
-              coop.
-            </AlertDescription>
-          </Alert>
-        ) : (
-          <form onSubmit={handleApproveClaim} className="space-y-6 max-w-md">
-            <div>
-              <label className="label-caps block mb-2">Claim ID</label>
-              <Input
-                type="number"
-                min="0"
-                step="1"
-                value={claimId}
-                onChange={(e) => setClaimId(e.target.value)}
-                placeholder="e.g. 0"
-                className="bg-card border-border text-foreground placeholder:text-muted-foreground focus:border-primary w-32"
-                disabled={approvingClaim}
-              />
+      {/* Settled claims history */}
+      {settledClaims.length > 0 && (
+        <>
+          <Separator className="bg-border mb-10" />
+          <div className="mb-10">
+            <div className="section-rule mb-6">
+              <span className="label-caps">Settled Claims</span>
             </div>
-
-            {approveError && (
-              <Alert className="border-destructive bg-card">
-                <AlertDescription className="text-destructive text-sm">
-                  {approveError}
-                </AlertDescription>
-              </Alert>
-            )}
-
-            {approveSuccess && (
-              <Alert className="border-primary bg-card">
-                <AlertDescription className="text-primary text-sm">
-                  {approveSuccess}
-                </AlertDescription>
-              </Alert>
-            )}
-
-            <Button type="submit" disabled={approvingClaim}>
-              {approvingClaim ? "Waiting for Freighter…" : "Approve & Pay Out"}
-            </Button>
-          </form>
-        )}
-      </div>
+            <div className="divide-y divide-border border border-border rounded-sm">
+              {settledClaims.map((c) => (
+                <div key={c.id} className="flex items-center justify-between px-4 py-3 gap-4">
+                  <div className="min-w-0">
+                    <p className="label-caps text-muted-foreground mb-0.5">Claim #{c.id} · {stroopsToUsdc(c.amount)} USDC</p>
+                    <p className="text-sm text-foreground">{c.reason}</p>
+                    <p className="text-xs text-muted-foreground font-mono mt-0.5">{truncateAddress(String(c.member))}</p>
+                  </div>
+                  <Badge className="shrink-0 label-caps bg-primary/10 text-primary border-primary/20">Paid</Badge>
+                </div>
+              ))}
+            </div>
+          </div>
+        </>
+      )}
     </div>
   );
 }
