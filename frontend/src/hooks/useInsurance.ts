@@ -1,10 +1,13 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { getPoolBalance } from "@/lib/contract";
+import { getPoolBalance, getClaims, getBatches } from "@/lib/contract";
+import type { BatchWithId, ClaimWithId } from "@/lib/types";
 
 interface InsuranceState {
   poolBalance: bigint;
+  claims: ClaimWithId[];
+  batches: BatchWithId[];
   loading: boolean;
   error: string | null;
   refetch: () => void;
@@ -12,6 +15,8 @@ interface InsuranceState {
 
 export function useInsurance(coopId: number): InsuranceState {
   const [poolBalance, setPoolBalance] = useState<bigint>(0n);
+  const [claims, setClaims] = useState<ClaimWithId[]>([]);
+  const [batches, setBatches] = useState<BatchWithId[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [tick, setTick] = useState(0);
@@ -23,9 +28,13 @@ export function useInsurance(coopId: number): InsuranceState {
     setLoading(true);
     setError(null);
 
-    getPoolBalance(coopId)
-      .then((balance) => {
-        if (!cancelled) setPoolBalance(balance);
+    Promise.all([getPoolBalance(coopId), getClaims(coopId), getBatches(coopId)])
+      .then(([balance, claimList, batchList]) => {
+        if (!cancelled) {
+          setPoolBalance(balance);
+          setClaims(claimList);
+          setBatches(batchList);
+        }
       })
       .catch((e: Error) => {
         if (!cancelled) setError(e.message);
@@ -34,10 +43,8 @@ export function useInsurance(coopId: number): InsuranceState {
         if (!cancelled) setLoading(false);
       });
 
-    return () => {
-      cancelled = true;
-    };
+    return () => { cancelled = true; };
   }, [coopId, tick]);
 
-  return { poolBalance, loading, error, refetch };
+  return { poolBalance, claims, batches, loading, error, refetch };
 }
