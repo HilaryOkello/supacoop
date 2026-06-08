@@ -13,7 +13,7 @@ import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Separator } from "@/components/ui/separator";
 import { truncateAddress } from "@/lib/freighter";
-import { getMembers, getMemberShares, stroopsToUsdc } from "@/lib/contract";
+import { claim, getMembers, getMemberShares, stroopsToUsdc } from "@/lib/contract";
 import type { BatchWithId } from "@/lib/types";
 
 interface PageProps {
@@ -30,6 +30,9 @@ export default function CoopPage({ params }: PageProps) {
   // My shares per finalized batch
   const [isMember, setIsMember] = useState(false);
   const [myShares, setMyShares] = useState<{ batch: BatchWithId; share: bigint }[]>([]);
+  const [claiming, setClaiming] = useState<number | null>(null);
+  const [claimResults, setClaimResults] = useState<Record<number, "claimed" | "error">>({});
+  const [claimError, setClaimError] = useState<string | null>(null);
 
   useEffect(() => {
     if (!address || batches.length === 0) return;
@@ -56,6 +59,25 @@ export default function CoopPage({ params }: PageProps) {
     loadMyShares().catch(() => {});
     return () => { cancelled = true; };
   }, [address, coopId, batches]);
+
+  async function handleClaim(batchId: number) {
+    if (!address) return;
+    setClaimError(null);
+    setClaiming(batchId);
+    try {
+      await claim(address, coopId, batchId);
+      setClaimResults((r) => ({ ...r, [batchId]: "claimed" }));
+    } catch (e: unknown) {
+      const msg = e instanceof Error ? e.message : "Transaction failed.";
+      if (msg === "Already claimed") {
+        setClaimResults((r) => ({ ...r, [batchId]: "claimed" }));
+      } else {
+        setClaimError(msg);
+      }
+    } finally {
+      setClaiming(null);
+    }
+  }
 
   if (loading) {
     return (
@@ -138,19 +160,37 @@ export default function CoopPage({ params }: PageProps) {
                 </div>
               ))}
             </div>
+            {claimError && (
+              <Alert className="border-destructive bg-card">
+                <AlertDescription className="text-destructive text-sm">{claimError}</AlertDescription>
+              </Alert>
+            )}
             {myShares.length > 0 && (
               <div className="divide-y divide-border border border-border rounded-sm">
-                {myShares.map(({ batch, share }) => (
-                  <div key={batch.id} className="flex items-center justify-between px-4 py-3">
-                    <div>
-                      <p className="label-caps text-muted-foreground mb-0.5">Batch #{batch.id}</p>
-                      <p className="text-sm text-foreground font-mono">{stroopsToUsdc(share)} USDC</p>
+                {myShares.map(({ batch, share }) => {
+                  const claimed = claimResults[batch.id] === "claimed";
+                  return (
+                    <div key={batch.id} className="flex items-center justify-between px-4 py-3 gap-4">
+                      <div>
+                        <p className="label-caps text-muted-foreground mb-0.5">Batch #{batch.id}</p>
+                        <p className="text-sm text-foreground font-mono">{stroopsToUsdc(share)} USDC</p>
+                      </div>
+                      {claimed ? (
+                        <Badge className="label-caps bg-primary/10 text-primary border-primary/20 text-[10px] shrink-0">
+                          Claimed
+                        </Badge>
+                      ) : (
+                        <Button
+                          size="sm"
+                          onClick={() => handleClaim(batch.id)}
+                          disabled={claiming === batch.id}
+                        >
+                          {claiming === batch.id ? "…" : "Claim"}
+                        </Button>
+                      )}
                     </div>
-                    <Badge className="label-caps bg-primary/10 text-primary border-primary/20 text-[10px]">
-                      Finalized
-                    </Badge>
-                  </div>
-                ))}
+                  );
+                })}
               </div>
             )}
             {myShares.length === 0 && (

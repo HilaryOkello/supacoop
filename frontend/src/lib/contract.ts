@@ -29,7 +29,6 @@ const CONTRACT_ERRORS: Record<number, string> = {
 };
 
 function parseContractError(raw: unknown): Error {
-  console.error("[contract] raw error:", raw);
   const msg = raw instanceof Error ? raw.message : String(raw);
 
   const codeMatch = msg.match(/Error\(Contract,\s*#(\d+)\)/);
@@ -99,7 +98,6 @@ async function submitTxRaw(
   const sendResult = await server.sendTransaction(txObj);
 
   if (sendResult.status === "ERROR") {
-    console.error("[contract] sendTransaction ERROR:", sendResult);
     throw parseContractError(JSON.stringify(sendResult));
   }
 
