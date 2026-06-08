@@ -8,7 +8,7 @@ pub mod storage;
 pub mod types;
 
 use error::ContractError;
-use types::CoopData;
+use types::{BatchData, ClaimData, CoopData};
 
 #[contract]
 pub struct SupaCoop;
@@ -100,6 +100,14 @@ impl SupaCoop {
 
     pub fn get_members(env: Env, coop_id: u32) -> Result<Vec<Address>, ContractError> {
         payout::get_members(&env, coop_id)
+    }
+
+    pub fn batch_status(env: Env, coop_id: u32, batch_id: u32) -> Result<BatchData, ContractError> {
+        payout::batch_status(&env, coop_id, batch_id)
+    }
+
+    pub fn get_claims(env: Env, coop_id: u32) -> Result<Vec<ClaimData>, ContractError> {
+        insurance::get_claims(&env, coop_id)
     }
 }
 

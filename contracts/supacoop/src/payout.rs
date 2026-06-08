@@ -212,3 +212,8 @@ pub fn get_members(env: &Env, coop_id: u32) -> Result<Vec<Address>, ContractErro
     storage::get_coop(env, coop_id).ok_or(ContractError::CoopNotFound)?;
     Ok(storage::get_members(env, coop_id))
 }
+
+pub fn batch_status(env: &Env, coop_id: u32, batch_id: u32) -> Result<BatchData, ContractError> {
+    storage::get_coop(env, coop_id).ok_or(ContractError::CoopNotFound)?;
+    storage::get_batch(env, coop_id, batch_id).ok_or(ContractError::BatchNotFound)
+}
