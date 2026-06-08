@@ -132,7 +132,7 @@ export default function CoopPage({ params }: PageProps) {
 
       {/* Actions */}
       <div className="flex flex-wrap items-center gap-4 mb-10">
-        <JoinCoopButton coopId={coopId} onJoined={refetch} />
+        <JoinCoopButton coopId={coopId} onJoined={refetch} isMember={isMember} />
         <Link href={`/coop/${coopId}/insurance`}>
           <Button variant="ghost" size="sm">Insurance Pool →</Button>
         </Link>

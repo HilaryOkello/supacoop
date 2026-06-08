@@ -8,13 +8,18 @@ import { Button } from "@/components/ui/button";
 interface JoinCoopButtonProps {
   coopId: number;
   onJoined: () => void;
+  isMember?: boolean;
 }
 
-export function JoinCoopButton({ coopId, onJoined }: JoinCoopButtonProps) {
+export function JoinCoopButton({ coopId, onJoined, isMember = false }: JoinCoopButtonProps) {
   const { address, connected, connect } = useWallet();
   const [joining, setJoining] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [joined, setJoined] = useState(false);
+
+  if (isMember || joined) {
+    return <span className="label-caps text-primary">✓ Member</span>;
+  }
 
   if (!connected) {
     return (
@@ -22,10 +27,6 @@ export function JoinCoopButton({ coopId, onJoined }: JoinCoopButtonProps) {
         Connect to join
       </Button>
     );
-  }
-
-  if (joined) {
-    return <span className="label-caps text-primary">✓ Joined</span>;
   }
 
   async function handleJoin() {
