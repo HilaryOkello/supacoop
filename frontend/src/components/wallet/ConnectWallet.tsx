@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useWallet } from "./WalletProvider";
 import { Button } from "@/components/ui/button";
 
@@ -13,11 +14,11 @@ export function ConnectWallet() {
   if (connected && address) {
     return (
       <div className="flex items-center gap-2">
-        {/* Address pill — visible on all sizes, shorter on mobile */}
-        <span className="label-caps text-foreground bg-muted px-2 py-1 rounded-sm text-[10px] tracking-wider">
+        {/* Address pill — links to /me profile */}
+        <Link href="/me" className="label-caps text-foreground bg-muted px-2 py-1 rounded-sm text-[10px] tracking-wider hover:bg-primary/10 hover:text-primary transition-colors">
           <span className="sm:hidden">{shortAddress(address)}</span>
           <span className="hidden sm:inline">{shortAddress(address)}</span>
-        </span>
+        </Link>
         <Button
           variant="outline"
           size="sm"

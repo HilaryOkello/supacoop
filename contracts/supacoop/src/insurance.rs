@@ -1,4 +1,4 @@
-use soroban_sdk::{token, Address, Env, String};
+use soroban_sdk::{token, vec, Address, Env, String, Vec};
 use crate::{
     error::ContractError,
     storage,
@@ -69,4 +69,17 @@ pub fn approve_claim(env: &Env, coop_id: u32, claim_id: u32) -> Result<(), Contr
 pub fn pool_balance(env: &Env, coop_id: u32) -> Result<i128, ContractError> {
     storage::get_coop(env, coop_id).ok_or(ContractError::CoopNotFound)?;
     Ok(storage::get_insurance_pool(env, coop_id))
+}
+
+// Returns all claims for a coop. Index in the Vec == claim_id.
+pub fn get_claims(env: &Env, coop_id: u32) -> Result<Vec<ClaimData>, ContractError> {
+    storage::get_coop(env, coop_id).ok_or(ContractError::CoopNotFound)?;
+    let count = storage::get_claim_count(env, coop_id);
+    let mut claims = vec![env];
+    for i in 0..count {
+        if let Some(claim) = storage::get_claim(env, coop_id, i) {
+            claims.push_back(claim);
+        }
+    }
+    Ok(claims)
 }
