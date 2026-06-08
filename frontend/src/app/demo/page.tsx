@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useWallet } from "@/components/wallet/WalletProvider";
 import {
   createCoop,
@@ -11,9 +11,11 @@ import {
   claim,
   fileClaim,
   approveClaim,
+  getClaims,
   usdcToStroops,
   stroopsToUsdc,
 } from "@/lib/contract";
+import type { ClaimWithId } from "@/lib/types";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Alert, AlertDescription } from "@/components/ui/alert";
@@ -55,9 +57,11 @@ interface StepCardProps {
   title: string;
   description: string;
   actor: string;
+  walletHint?: string;
   state: StepState;
   children: React.ReactNode;
   disabled?: boolean;
+  onRetry?: () => void;
 }
 
 function StepCard({
@@ -65,10 +69,13 @@ function StepCard({
   title,
   description,
   actor,
+  walletHint,
   state,
   children,
   disabled,
+  onRetry,
 }: StepCardProps) {
+  const canRetry = onRetry && (state.status === "success" || state.status === "error");
   return (
     <div
       className={`bg-card border rounded-sm transition-colors ${
@@ -90,11 +97,22 @@ function StepCard({
           <div>
             <h3 className="text-foreground font-semibold">{title}</h3>
             <p className="text-xs text-muted-foreground mt-0.5">{description}</p>
+            {walletHint && state.status === "idle" && (
+              <p className="text-xs text-primary/70 mt-1">⚡ Freighter: {walletHint}</p>
+            )}
           </div>
         </div>
         <div className="flex items-center gap-3">
           <span className="label-caps text-muted-foreground">{actor}</span>
           <StepBadge status={state.status} />
+          {canRetry && (
+            <button
+              onClick={onRetry}
+              className="text-xs text-muted-foreground hover:text-foreground underline underline-offset-2"
+            >
+              retry
+            </button>
+          )}
         </div>
       </div>
 
@@ -136,12 +154,13 @@ export default function DemoPage() {
   const [insurancePct, setInsurancePct] = useState("5");
   const [farmer1Address, setFarmer1Address] = useState("");
   const [farmer2Address, setFarmer2Address] = useState("");
+  const [buyerAddress, setBuyerAddress] = useState("");
   const [depositAmount, setDepositAmount] = useState("100");
   const [farmer1Qty, setFarmer1Qty] = useState("600");
   const [farmer2Qty, setFarmer2Qty] = useState("400");
   const [claimAmount, setClaimAmount] = useState("30");
   const [claimReason, setClaimReason] = useState("Hailstorm destroyed crop");
-  const [approveClaimId, setApproveClaimId] = useState("0");
+  const [claims, setClaims] = useState<ClaimWithId[]>([]);
 
   // Per-step result state
   const [s1, setS1] = useState(defaultStep()); // create_coop
@@ -155,6 +174,37 @@ export default function DemoPage() {
   const [s9, setS9] = useState(defaultStep()); // claim farmer2
   const [s10, setS10] = useState(defaultStep()); // file_claim
   const [s11, setS11] = useState(defaultStep()); // approve_claim
+
+  const step10Done = s10.status === "success" && claimId !== null;
+
+  useEffect(() => {
+    if (step10Done && coopId !== null) {
+      getClaims(coopId).then(setClaims).catch(() => {});
+    }
+  }, [step10Done, coopId]);
+
+  function resetDemo() {
+    setCoopId(null); setBatchId(null); setClaimId(null);
+    setS1(defaultStep()); setS2(defaultStep()); setS3(defaultStep());
+    setS4(defaultStep()); setS5(defaultStep()); setS6(defaultStep());
+    setS7(defaultStep()); setS8(defaultStep()); setS9(defaultStep());
+    setS10(defaultStep()); setS11(defaultStep());
+  }
+
+  // Retry a step — clears it and all downstream steps that depend on its output.
+  function retryFrom(step: number) {
+    if (step <= 1) { setCoopId(null); setS1(defaultStep()); }
+    if (step <= 2) setS2(defaultStep());
+    if (step <= 3) setS3(defaultStep());
+    if (step <= 4) { setBatchId(null); setS4(defaultStep()); }
+    if (step <= 5) setS5(defaultStep());
+    if (step <= 6) setS6(defaultStep());
+    if (step <= 7) setS7(defaultStep());
+    if (step <= 8) setS8(defaultStep());
+    if (step <= 9) setS9(defaultStep());
+    if (step <= 10) { setClaimId(null); setS10(defaultStep()); }
+    if (step <= 11) setS11(defaultStep());
+  }
 
   // Step handlers
 
@@ -186,7 +236,7 @@ export default function DemoPage() {
     await run(
       setS1,
       () => createCoop(address, coopName.trim(), Math.round(parseFloat(insurancePct) * 100)),
-      (result) => setCoopId(Number(result)),
+      (result) => setCoopId(result as number),
     );
   }
 
@@ -202,10 +252,11 @@ export default function DemoPage() {
 
   async function handleDeposit() {
     if (!address || coopId === null) return;
+    const buyer = buyerAddress || address;
     await run(
       setS4,
-      () => depositPayout(address, coopId, usdcToStroops(parseFloat(depositAmount))),
-      (result) => setBatchId(Number(result)),
+      () => depositPayout(buyer, coopId, usdcToStroops(parseFloat(depositAmount))),
+      (result) => setBatchId(result as number),
     );
   }
 
@@ -248,18 +299,13 @@ export default function DemoPage() {
         usdcToStroops(parseFloat(claimAmount)),
         claimReason.trim(),
       ),
-      (result) => {
-        setClaimId(Number(result));
-        setApproveClaimId(String(result));
-      },
+      (result) => setClaimId(result as number),
     );
   }
 
-  async function handleApproveClaim() {
+  async function handleApproveClaim(id: number) {
     if (!address || coopId === null) return;
-    await run(setS11, () =>
-      approveClaim(address, coopId, parseInt(approveClaimId, 10))
-    );
+    await run(setS11, () => approveClaim(address, coopId, id));
   }
 
   // Render
@@ -290,7 +336,6 @@ export default function DemoPage() {
   const step6Done = s5.status === "success" && s6.status === "success";
   const step7Done = s7.status === "success";
   const step9Done = s8.status === "success" && s9.status === "success";
-  const step10Done = s10.status === "success" && claimId !== null;
 
   return (
     <div className="max-w-4xl mx-auto px-4 sm:px-6 py-12">
@@ -303,12 +348,32 @@ export default function DemoPage() {
         >
           Full Flow
         </h1>
-        <div className="h-px bg-primary mt-4 mb-4" />
-        <p className="text-muted-foreground text-sm max-w-xl">
-          Walk through the complete lifecycle of a farmer cooperative — from
-          creation to insurance payout — all settling on Stellar testnet.
-        </p>
+        <div className="h-px bg-primary mt-4 mb-3" />
+        <div className="flex items-center justify-between gap-4">
+          <p className="text-muted-foreground text-sm max-w-xl">
+            Walk through the complete lifecycle of a farmer cooperative — from
+            creation to insurance payout — all settling on Stellar testnet.
+          </p>
+          <Button variant="outline" size="sm" onClick={resetDemo}>
+            Reset
+          </Button>
+        </div>
       </div>
+
+      {/* Sticky ID bar */}
+      {(coopId !== null || batchId !== null || claimId !== null) && (
+        <div className="sticky top-16 z-10 bg-background/90 backdrop-blur border border-border rounded-sm px-4 py-2 mb-4 flex flex-wrap gap-4 text-xs font-mono">
+          {coopId !== null && (
+            <span className="text-muted-foreground">Coop <span className="text-primary font-semibold">{coopId}</span></span>
+          )}
+          {batchId !== null && (
+            <span className="text-muted-foreground">Batch <span className="text-primary font-semibold">{batchId}</span></span>
+          )}
+          {claimId !== null && (
+            <span className="text-muted-foreground">Claim <span className="text-primary font-semibold">{claimId}</span></span>
+          )}
+        </div>
+      )}
 
       <div className="space-y-4">
 
@@ -318,6 +383,7 @@ export default function DemoPage() {
           title="Create Cooperative"
           description="Launch a new coop on-chain. Your wallet becomes the admin."
           actor="Admin"
+          walletHint="use admin wallet"
           state={s1}
         >
           <div className="grid sm:grid-cols-2 gap-4">
@@ -363,6 +429,7 @@ export default function DemoPage() {
           title="Farmer 1 Joins"
           description="First farmer joins the cooperative."
           actor="Farmer 1"
+          walletHint="switch to Farmer 1 wallet"
           state={s2}
           disabled={!step1Done}
         >
@@ -370,13 +437,13 @@ export default function DemoPage() {
             <label className="label-caps block mb-1.5">
               Farmer 1 address{" "}
               <span className="text-muted-foreground normal-case font-normal tracking-normal">
-                — leave blank to use your wallet
+                — must be different from your wallet (creator is already a member)
               </span>
             </label>
             <Input
               value={farmer1Address}
               onChange={(e) => setFarmer1Address(e.target.value)}
-              placeholder={address ?? ""}
+              placeholder="Enter a different Stellar address"
               className="bg-background border-border text-foreground placeholder:text-muted-foreground/50"
               disabled={s2.status === "pending" || s2.status === "success"}
             />
@@ -395,6 +462,7 @@ export default function DemoPage() {
           title="Farmer 2 Joins"
           description="Second farmer joins the cooperative."
           actor="Farmer 2"
+          walletHint="switch to Farmer 2 wallet"
           state={s3}
           disabled={!step1Done}
         >
@@ -402,13 +470,13 @@ export default function DemoPage() {
             <label className="label-caps block mb-1.5">
               Farmer 2 address{" "}
               <span className="text-muted-foreground normal-case font-normal tracking-normal">
-                — leave blank to use your wallet
+                — must be different from your wallet and Farmer 1
               </span>
             </label>
             <Input
               value={farmer2Address}
               onChange={(e) => setFarmer2Address(e.target.value)}
-              placeholder={address ?? ""}
+              placeholder="Enter a different Stellar address"
               className="bg-background border-border text-foreground placeholder:text-muted-foreground/50"
               disabled={s3.status === "pending" || s3.status === "success"}
             />
@@ -429,9 +497,25 @@ export default function DemoPage() {
           title="Buyer Deposits Payout"
           description="Buyer funds a batch. USDC is held in the contract until farmers claim."
           actor="Buyer"
+          walletHint="switch to buyer wallet"
           state={s4}
           disabled={!step3Done}
         >
+          <div>
+            <label className="label-caps block mb-1.5">
+              Buyer address{" "}
+              <span className="text-muted-foreground normal-case font-normal tracking-normal">
+                — leave blank to use your wallet
+              </span>
+            </label>
+            <Input
+              value={buyerAddress}
+              onChange={(e) => setBuyerAddress(e.target.value)}
+              placeholder="Enter buyer Stellar address"
+              className="bg-background border-border text-foreground placeholder:text-muted-foreground/50"
+              disabled={s4.status === "pending" || step4Done}
+            />
+          </div>
           <div>
             <label className="label-caps block mb-1.5">Amount (USDC)</label>
             <Input
@@ -463,6 +547,7 @@ export default function DemoPage() {
           title="Register Farmer 1 Delivery"
           description="Admin records how much Farmer 1 delivered."
           actor="Admin"
+          walletHint="switch back to admin wallet"
           state={s5}
           disabled={!step4Done}
         >
@@ -491,6 +576,7 @@ export default function DemoPage() {
           title="Register Farmer 2 Delivery"
           description="Admin records how much Farmer 2 delivered."
           actor="Admin"
+          walletHint="use admin wallet"
           state={s6}
           disabled={!step4Done}
         >
@@ -519,6 +605,7 @@ export default function DemoPage() {
           title="Finalize Batch"
           description={`Locks each farmer's share. ${insurancePct}% is skimmed to the insurance pool.`}
           actor="Admin"
+          walletHint="use admin wallet"
           state={s7}
           disabled={!step6Done}
         >
@@ -632,29 +719,47 @@ export default function DemoPage() {
         <StepCard
           index={11}
           title="Admin Approves Claim"
-          description="Admin approves the claim. USDC is transferred from the pool to Farmer 1 immediately."
+          description="Admin reviews filed claims and approves. USDC transfers from the pool immediately."
           actor="Admin"
           state={s11}
           disabled={!step10Done}
+          onRetry={() => retryFrom(11)}
         >
-          <div>
-            <label className="label-caps block mb-1.5">Claim ID</label>
-            <Input
-              type="number"
-              min="0"
-              step="1"
-              value={approveClaimId}
-              onChange={(e) => setApproveClaimId(e.target.value)}
-              className="bg-background border-border text-foreground w-32"
-              disabled={s11.status === "pending" || s11.status === "success"}
-            />
-          </div>
-          <Button
-            onClick={handleApproveClaim}
-            disabled={s11.status === "pending" || s11.status === "success"}
-          >
-            {s11.status === "pending" ? "Waiting for Freighter…" : "Approve & Pay Out"}
-          </Button>
+          {claims.length === 0 ? (
+            <p className="text-xs text-muted-foreground">No claims found.</p>
+          ) : (
+            <div className="space-y-2">
+              {claims.map((c) => (
+                <div
+                  key={c.id}
+                  className="flex items-center justify-between gap-4 border border-border rounded-sm px-4 py-3"
+                >
+                  <div className="min-w-0">
+                    <p className="text-xs label-caps text-muted-foreground mb-0.5">
+                      Claim #{c.id} · {stroopsToUsdc(c.amount)} USDC
+                    </p>
+                    <p className="text-sm text-foreground truncate">{c.reason}</p>
+                    <p className="text-xs text-muted-foreground font-mono mt-0.5 truncate">
+                      {String(c.member).slice(0, 8)}…
+                    </p>
+                  </div>
+                  <div className="flex items-center gap-2 shrink-0">
+                    {c.paid ? (
+                      <span className="text-xs text-primary">Paid</span>
+                    ) : (
+                      <Button
+                        size="sm"
+                        onClick={() => handleApproveClaim(c.id)}
+                        disabled={s11.status === "pending" || s11.status === "success"}
+                      >
+                        {s11.status === "pending" ? "…" : "Approve"}
+                      </Button>
+                    )}
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
         </StepCard>
 
       </div>
