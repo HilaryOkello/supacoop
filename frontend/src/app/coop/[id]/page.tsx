@@ -30,9 +30,11 @@ export default function CoopPage({ params }: PageProps) {
   // My shares per finalized batch
   const [isMember, setIsMember] = useState(false);
   const [myShares, setMyShares] = useState<{ batch: BatchWithId; share: bigint }[]>([]);
+  const [claimedIds, setClaimedIds] = useState<Set<number>>(new Set());
   const [claiming, setClaiming] = useState<number | null>(null);
-  const [claimResults, setClaimResults] = useState<Record<number, "claimed" | "error">>({});
   const [claimError, setClaimError] = useState<string | null>(null);
+
+  const lsKey = address ? `sc-claimed-${address}-${coopId}` : null;
 
   useEffect(() => {
     if (!address || batches.length === 0) return;
@@ -42,6 +44,14 @@ export default function CoopPage({ params }: PageProps) {
       const members = await getMembers(coopId);
       if (!members.map(String).includes(address!)) return;
       if (!cancelled) setIsMember(true);
+
+      // Load persisted claimed IDs
+      let stored: Set<number> = new Set();
+      try {
+        const raw = lsKey ? localStorage.getItem(lsKey) : null;
+        stored = new Set(raw ? JSON.parse(raw) : []);
+      } catch { /* ignore */ }
+      if (!cancelled) setClaimedIds(stored);
 
       const rows = await Promise.all(
         batches.filter((b) => b.finalized).map(async (b) => {
@@ -60,17 +70,28 @@ export default function CoopPage({ params }: PageProps) {
     return () => { cancelled = true; };
   }, [address, coopId, batches]);
 
+  function persistClaimed(batchId: number) {
+    setClaimedIds((prev) => {
+      const next = new Set(prev);
+      next.add(batchId);
+      if (lsKey) {
+        try { localStorage.setItem(lsKey, JSON.stringify([...next])); } catch { /* ignore */ }
+      }
+      return next;
+    });
+  }
+
   async function handleClaim(batchId: number) {
     if (!address) return;
     setClaimError(null);
     setClaiming(batchId);
     try {
       await claim(address, coopId, batchId);
-      setClaimResults((r) => ({ ...r, [batchId]: "claimed" }));
+      persistClaimed(batchId);
     } catch (e: unknown) {
       const msg = e instanceof Error ? e.message : "Transaction failed.";
       if (msg === "Already claimed") {
-        setClaimResults((r) => ({ ...r, [batchId]: "claimed" }));
+        persistClaimed(batchId);
       } else {
         setClaimError(msg);
       }
@@ -168,14 +189,14 @@ export default function CoopPage({ params }: PageProps) {
             {myShares.length > 0 && (
               <div className="divide-y divide-border border border-border rounded-sm">
                 {myShares.map(({ batch, share }) => {
-                  const claimed = claimResults[batch.id] === "claimed";
+                  const isClaimed = claimedIds.has(batch.id);
                   return (
                     <div key={batch.id} className="flex items-center justify-between px-4 py-3 gap-4">
                       <div>
                         <p className="label-caps text-muted-foreground mb-0.5">Batch #{batch.id}</p>
                         <p className="text-sm text-foreground font-mono">{stroopsToUsdc(share)} USDC</p>
                       </div>
-                      {claimed ? (
+                      {isClaimed ? (
                         <Badge className="label-caps bg-primary/10 text-primary border-primary/20 text-[10px] shrink-0">
                           Claimed
                         </Badge>
