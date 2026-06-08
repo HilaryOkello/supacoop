@@ -12,7 +12,46 @@ import {
 } from "@stellar/stellar-sdk";
 import { CONTRACT_ID, NETWORK_PASSPHRASE, SOROBAN_RPC_URL, USDC_CONTRACT } from "./constants";
 import { signXdr } from "./freighter";
-import type { CoopData } from "./types";
+import type { BatchData, BatchWithId, ClaimData, ClaimWithId, CoopData } from "./types";
+
+const CONTRACT_ERRORS: Record<number, string> = {
+  1: "Cooperative not found",
+  2: "Not a member of this cooperative",
+  3: "Not an admin",
+  4: "Batch not finalized yet",
+  5: "Already claimed",
+  6: "Batch already finalized",
+  7: "Insufficient pool balance",
+  8: "Claim not found",
+  9: "Already a member",
+  10: "Claim already paid",
+  11: "Batch not found",
+};
+
+function parseContractError(raw: unknown): Error {
+  console.error("[contract] raw error:", raw);
+  const msg = raw instanceof Error ? raw.message : String(raw);
+
+  const codeMatch = msg.match(/Error\(Contract,\s*#(\d+)\)/);
+  if (codeMatch) {
+    const code = parseInt(codeMatch[1], 10);
+
+    // Check if the error comes from our contract or an external one (e.g. token)
+    const fromOurContract = msg.includes(CONTRACT_ID);
+    if (fromOurContract && CONTRACT_ERRORS[code]) {
+      return new Error(CONTRACT_ERRORS[code]);
+    }
+    // Token contract errors — most likely insufficient USDC balance or bad transfer
+    if (!fromOurContract || !CONTRACT_ERRORS[code]) {
+      return new Error("USDC transfer failed — check you have sufficient testnet USDC balance");
+    }
+  }
+
+  if (msg.includes("Transaction failed") || msg.includes("HostError")) {
+    return new Error("Transaction failed — check your wallet and try again");
+  }
+  return new Error("Something went wrong — please try again");
+}
 
 const server = new SorobanRpc.Server(SOROBAN_RPC_URL);
 
@@ -36,10 +75,10 @@ function i128Val(n: bigint) {
 
 // ── Transaction helpers ───────────────────────────────────────────────────────
 
-async function submitTx(
+async function submitTxRaw(
   callerAddress: string,
   operation: xdr.Operation,
-): Promise<string> {
+) {
   const account = await server.getAccount(callerAddress);
   const tx = new TransactionBuilder(account, {
     fee: BASE_FEE,
@@ -49,25 +88,49 @@ async function submitTx(
     .setTimeout(30)
     .build();
 
-  const prepared = await server.prepareTransaction(tx);
+  let prepared;
+  try {
+    prepared = await server.prepareTransaction(tx);
+  } catch (e) {
+    throw parseContractError(e);
+  }
   const signed = await signXdr(prepared.toXDR());
   const txObj = TransactionBuilder.fromXDR(signed, NETWORK_PASSPHRASE);
   const sendResult = await server.sendTransaction(txObj);
 
   if (sendResult.status === "ERROR") {
-    throw new Error(`Transaction failed: ${JSON.stringify(sendResult)}`);
+    console.error("[contract] sendTransaction ERROR:", sendResult);
+    throw parseContractError(JSON.stringify(sendResult));
   }
 
   const hash = sendResult.hash;
   for (let i = 0; i < 20; i++) {
     await new Promise((r) => setTimeout(r, 1500));
     const status = await server.getTransaction(hash);
-    if (status.status === "SUCCESS") return hash;
+    if (status.status === "SUCCESS") return status;
     if (status.status === "FAILED") {
-      throw new Error(`Transaction failed: ${hash}`);
+      throw parseContractError(`Transaction failed: ${hash}`);
     }
   }
-  throw new Error(`Transaction timed out: ${hash}`);
+  throw new Error("Transaction timed out — network may be congested");
+}
+
+async function submitTx(
+  callerAddress: string,
+  operation: xdr.Operation,
+): Promise<string> {
+  const status = await submitTxRaw(callerAddress, operation);
+  return status.txHash ?? "";
+}
+
+async function submitTxWithResult<T>(
+  callerAddress: string,
+  operation: xdr.Operation,
+): Promise<T> {
+  const status = await submitTxRaw(callerAddress, operation);
+  const retval = (status as SorobanRpc.Api.GetSuccessfulTransactionResponse).returnValue;
+  if (!retval) throw new Error("No return value from transaction");
+  return scValToNative(retval) as T;
 }
 
 async function simulateTx<T>(operation: xdr.Operation): Promise<T> {
@@ -83,7 +146,7 @@ async function simulateTx<T>(operation: xdr.Operation): Promise<T> {
 
   const result = await server.simulateTransaction(tx);
   if (SorobanRpc.Api.isSimulationError(result)) {
-    throw new Error(`Simulation failed: ${(result as SorobanRpc.Api.SimulateTransactionErrorResponse).error}`);
+    throw parseContractError((result as SorobanRpc.Api.SimulateTransactionErrorResponse).error);
   }
   const retval = (result as SorobanRpc.Api.SimulateTransactionSuccessResponse)
     .result?.retval;
@@ -97,7 +160,7 @@ export async function createCoop(
   caller: string,
   name: string,
   insuranceBps: number,
-): Promise<string> {
+): Promise<number> {
   const op = c().call(
     "create_coop",
     xdr.ScVal.scvString(name),
@@ -105,7 +168,7 @@ export async function createCoop(
     addressVal(USDC_CONTRACT),
     u32Val(insuranceBps),
   );
-  return submitTx(caller, op);
+  return submitTxWithResult<number>(caller, op);
 }
 
 export async function joinCoop(caller: string, coopId: number): Promise<string> {
@@ -119,14 +182,14 @@ export async function depositPayout(
   caller: string,
   coopId: number,
   totalUsdc: bigint,
-): Promise<string> {
+): Promise<number> {
   const op = c().call(
     "deposit_payout",
     u32Val(coopId),
     addressVal(caller),
     i128Val(totalUsdc),
   );
-  return submitTx(caller, op);
+  return submitTxWithResult<number>(caller, op);
 }
 
 export async function registerDelivery(
@@ -176,7 +239,7 @@ export async function fileClaim(
   coopId: number,
   amount: bigint,
   reason: string,
-): Promise<string> {
+): Promise<number> {
   const op = c().call(
     "file_claim",
     u32Val(coopId),
@@ -184,7 +247,7 @@ export async function fileClaim(
     i128Val(amount),
     xdr.ScVal.scvString(reason),
   );
-  return submitTx(caller, op);
+  return submitTxWithResult<number>(caller, op);
 }
 
 export async function approveClaim(
@@ -235,6 +298,30 @@ export async function getMembers(coopId: number): Promise<string[]> {
     c().call("get_members", u32Val(coopId)),
   );
   return result.map((v) => String(v));
+}
+
+export async function getBatches(coopId: number): Promise<BatchWithId[]> {
+  const batches: BatchWithId[] = [];
+  let id = 0;
+  while (true) {
+    try {
+      const batch = await simulateTx<BatchData>(
+        c().call("batch_status", u32Val(coopId), u32Val(id)),
+      );
+      batches.push({ ...batch, id });
+      id++;
+    } catch {
+      break;
+    }
+  }
+  return batches;
+}
+
+export async function getClaims(coopId: number): Promise<ClaimWithId[]> {
+  const result = await simulateTx<ClaimData[]>(
+    c().call("get_claims", u32Val(coopId)),
+  );
+  return result.map((claim, id) => ({ ...claim, id }));
 }
 
 // ── Utils ─────────────────────────────────────────────────────────────────────

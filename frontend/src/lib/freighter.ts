@@ -27,12 +27,17 @@ export async function getAddressOrThrow(): Promise<string> {
 }
 
 export async function signXdr(xdr: string): Promise<string> {
-  const result = await signTransaction(xdr, {
-    networkPassphrase: NETWORK_PASSPHRASE,
-  });
-  if (result.error) {
-    throw new Error(result.error);
+  let result = await signTransaction(xdr, { networkPassphrase: NETWORK_PASSPHRASE });
+
+  // Freighter requires per-account dapp authorization. If this account hasn't
+  // connected to the dapp yet, request access once and retry.
+  if (result.error?.toLowerCase().includes("not currently connected")) {
+    const access = await requestAccess();
+    if (access.error) throw new Error(access.error);
+    result = await signTransaction(xdr, { networkPassphrase: NETWORK_PASSPHRASE });
   }
+
+  if (result.error) throw new Error(result.error);
   return result.signedTxXdr;
 }
 
