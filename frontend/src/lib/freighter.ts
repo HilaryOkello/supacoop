@@ -31,13 +31,19 @@ export async function signXdr(xdr: string): Promise<string> {
 
   // Freighter requires per-account dapp authorization. If this account hasn't
   // connected to the dapp yet, request access once and retry.
-  if (result.error?.toLowerCase().includes("not currently connected")) {
+  if (String(result.error ?? "").toLowerCase().includes("not currently connected")) {
     const access = await requestAccess();
     if (access.error) throw new Error(access.error);
     result = await signTransaction(xdr, { networkPassphrase: NETWORK_PASSPHRASE });
   }
 
-  if (result.error) throw new Error(result.error);
+  if (result.error) {
+    const msg = String(result.error);
+    if (msg.toLowerCase().includes("cancel") || msg.toLowerCase().includes("declined") || msg.toLowerCase().includes("rejected")) {
+      throw new Error("Transaction cancelled");
+    }
+    throw new Error(msg);
+  }
   return result.signedTxXdr;
 }
 
