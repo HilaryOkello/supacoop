@@ -1,6 +1,10 @@
 # SupaCoop
 
-Permissionless farmer cooperative platform on Stellar Soroban. Launch a coop, run member payouts, and operate mutual crop insurance — entirely onchain on testnet.
+**Live app → [supacoop.vercel.app](https://supacoop.vercel.app)**
+
+Permissionless farmer cooperative platform on Stellar Soroban. Smallholder farmers in Africa are paid weeks late, lose crop-sale income to middlemen, and have no safety net when harvests fail. SupaCoop puts cooperative payments and mutual crop insurance on-chain — no bank, no registrar, no middleman.
+
+A non-technical farmer's experience: join a coop, deliver crops, claim USDC directly to their wallet. If the harvest fails, file a claim and receive insurance payout from a pool funded automatically by every sale.
 
 ## What It Does
 
@@ -10,6 +14,19 @@ Permissionless farmer cooperative platform on Stellar Soroban. Launch a coop, ru
 - Farmers claim their proportional share directly
 - A small % of every payout auto-funds a shared insurance pool
 - Farmers file crop-loss claims; admin approves → payout from pool
+
+## Deployed Contract
+
+| Network | Contract ID |
+|---------|-------------|
+| Stellar testnet | `CDITIHSN4MXSZLSXFHUAJ2Y5XT6AGYJGEZRT2SCP5Z6TQQ246PSNRP2L` |
+
+## Stellar Features Used
+
+- **Soroban smart contract** — all cooperative logic, payout escrow, and insurance pool live on-chain
+- **Custom asset (testnet USDC)** — SAC-wrapped token for real payment flows
+- **Soroban storage** — member registry, batch accounting, and insurance claims stored entirely in contract state
+- **Freighter wallet** — user identity and transaction signing, no backend auth
 
 ## Stack
 
@@ -94,3 +111,10 @@ make fund-accounts      # re-fund testnet identities (if depleted)
 - [MVP Scope](docs/SupaCoop-MVP.md) — what's in / out of MVP
 - [Contract Reference](docs/CONTRACTS.md) — functions, amounts, CLI examples
 - [Demo Script](docs/DEMO.md) — step-by-step demo flow
+
+## Contributors
+
+| Name | GitHub |
+|------|--------|
+| Hilary Okello | [@HilaryOkello](https://github.com/HilaryOkello) |
+| Maurice Ngicho Ojwang | [@MauriceNgicho](https://github.com/MauriceNgicho) |

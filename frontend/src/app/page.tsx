@@ -72,21 +72,18 @@ export default function HomePage() {
           {/* Left — text */}
           <div className="flex-1 min-w-0 w-full">
             <h1
-              className="text-5xl sm:text-7xl font-normal leading-[1.05] mb-6 text-foreground"
+              className="text-4xl sm:text-6xl font-normal leading-[1.05] mb-6 text-foreground"
               style={{ fontFamily: "var(--font-display)" }}
             >
-              Your harvest.
-              <br />
-              <span className="text-primary">Your cooperative.</span>
-              <br />
-              Your terms.
+              Financial infrastructure for African Cooperatives
             </h1>
 
             <p className="text-lg text-muted-foreground leading-relaxed max-w-xl mb-10">
-              No bank. No registrar. No middleman holding your money.
-              Any group of farmers can form a cooperative in seconds,
-              accept USDC payments, and get paid directly — with a shared
-              insurance pool protecting against crop loss.
+              SupaCoop is an open cooperative platform built on Stellar.
+              We give Africa&apos;s informal coops — farmer cooperatives, artisan
+              collectives, delivery riders — the tools to pool payments, split
+              earnings transparently, and protect members against loss. No bank
+              account required. No middleman. Just a wallet and a group.
             </p>
 
             <div className="flex flex-wrap gap-3">
@@ -116,23 +113,48 @@ export default function HomePage() {
       <section className="py-12 border-b border-border">
         <div className="grid sm:grid-cols-3 gap-0 divide-y sm:divide-y-0 sm:divide-x divide-border">
           {[
-            { stat: "60M+",   label: "Smallholder farmers in Africa without a bank account" },
-            { stat: "30–40%", label: "Of farm income lost to intermediaries and delayed payments" },
-            { stat: "0 forms",label: "Required to launch a SupaCoop — just a wallet and a group" },
-          ].map(({ stat, label }) => (
+            {
+              stat: "60M+",
+              label: "Smallholder farming households in Sub-Saharan Africa without formal financial access",
+              source: "World Bank Global Findex 2022",
+              href: "https://www.worldbank.org/en/publication/globalfindex/brief/financial-inclusion-in-sub-saharan-africa-overview",
+            },
+            {
+              stat: "7.9%",
+              label: "Average cost to send money to Sub-Saharan Africa — the world's most expensive region for transfers",
+              source: "World Bank Remittance Prices Q1 2024",
+              href: "https://remittanceprices.worldbank.org/sites/default/files/rpw_main_report_and_annex_q124_final.pdf",
+            },
+            {
+              stat: "0 forms",
+              label: "Required to launch a SupaCoop — just a wallet and a group",
+              source: null,
+              href: null,
+            },
+          ].map(({ stat, label, source, href }) => (
             <div key={stat} className="relative px-6 py-8 overflow-hidden">
               <span
                 className="absolute -top-2 -left-2 text-[7rem] font-bold leading-none text-primary opacity-5 select-none pointer-events-none"
                 style={{ fontFamily: "var(--font-display)" }}
                 aria-hidden="true"
               >
-                {stat.replace(/[^0-9+%–]/g, "")}
+                {stat.replace(/[^0-9+%–.]/g, "")}
               </span>
               <div className="relative">
                 <p className="text-5xl text-primary mb-2 leading-none" style={{ fontFamily: "var(--font-display)" }}>
                   {stat}
                 </p>
                 <p className="text-sm text-muted-foreground leading-snug">{label}</p>
+                {source && href && (
+                  <a
+                    href={href}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="text-xs text-muted-foreground/50 mt-1.5 leading-snug hover:text-muted-foreground transition-colors inline-block"
+                  >
+                    {source} ↗
+                  </a>
+                )}
               </div>
             </div>
           ))}
@@ -161,7 +183,7 @@ export default function HomePage() {
             },
             {
               n: "02", title: "Buyer pays in",
-              body: "A buyer deposits USDC into your cooperative's smart contract. The money is locked — nobody touches it until delivery is confirmed.",
+              body: "A buyer deposits USDC into your cooperative's smart contract. The money is locked — nobody touches it until the work or delivery is confirmed.",
               icon: (
                 <svg width="28" height="28" viewBox="0 0 28 28" fill="none" className="text-primary mb-4" aria-hidden="true">
                   <rect x="4" y="8" width="20" height="14" rx="1" stroke="currentColor" strokeWidth="1.5" opacity="0.5"/>
@@ -171,8 +193,8 @@ export default function HomePage() {
               ),
             },
             {
-              n: "03", title: "Farmers claim directly",
-              body: "The contract splits shares to each farmer based on their delivery. Everyone claims their own share. A cut auto-funds the insurance pool.",
+              n: "03", title: "Members claim directly",
+              body: "The contract splits shares to each member based on their contribution. Everyone claims their own share. A cut auto-funds the shared protection pool.",
               icon: (
                 <svg width="28" height="28" viewBox="0 0 28 28" fill="none" className="text-primary mb-4" aria-hidden="true">
                   <path d="M14 4 L14 20 M14 20 L8 14 M14 20 L20 14" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" opacity="0.8"/>
@@ -199,7 +221,9 @@ export default function HomePage() {
         <div className="grid sm:grid-cols-2 gap-px bg-border max-w-3xl">
           {[
             { who: "Farmer groups & SACCOs", body: "Already organised but tired of a treasurer holding cash, delayed payments, and no transparency? Move on-chain." },
-            { who: "Buyers & agri-businesses", body: "Pay a cooperative once. The contract handles splitting, record-keeping, and insurance. No invoice chasing." },
+            { who: "Market traders & artisans", body: "Chama, trade group, or craft collective — pool income, split payouts fairly, and protect members without a bank account." },
+            { who: "Delivery riders & gig workers", body: "Organise as a group, accept buyer payments collectively, and claim your share directly to your wallet after every batch." },
+            { who: "Buyers & businesses", body: "Pay a cooperative once. The contract handles splitting, record-keeping, and member protection. No invoice chasing." },
           ].map(({ who, body }) => (
             <div key={who} className="bg-background px-6 py-8">
               <h3 className="font-semibold text-foreground mb-2">{who}</h3>
