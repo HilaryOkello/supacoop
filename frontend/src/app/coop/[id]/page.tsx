@@ -14,6 +14,8 @@ import { Badge } from "@/components/ui/badge";
 import { Separator } from "@/components/ui/separator";
 import { truncateAddress } from "@/lib/freighter";
 import { claim, getMembers, getMemberShares, stroopsToUsdc } from "@/lib/contract";
+import { DepositPayoutDialog } from "@/components/coop/DepositPayoutDialog";
+import { BatchAdminPanel } from "@/components/coop/BatchAdminPanel";
 import type { BatchWithId } from "@/lib/types";
 
 interface PageProps {
@@ -25,7 +27,7 @@ export default function CoopPage({ params }: PageProps) {
   const coopId = parseInt(id, 10);
   const { address } = useWallet();
   const { coop, poolBalance, loading, error, refetch } = useCoop(coopId);
-  const { batches, claims } = useInsurance(coopId);
+  const { batches, claims, refetch: refetchBatches } = useInsurance(coopId);
 
   // My shares per finalized batch
   const [isMember, setIsMember] = useState(false);
@@ -234,28 +236,43 @@ export default function CoopPage({ params }: PageProps) {
 
       {/* Payout Batches */}
       <div className="mb-10">
-        <div className="section-rule mb-6">
-          <span className="label-caps">Payout Batches</span>
+        <div className="flex items-center justify-between mb-6">
+          <div className="section-rule flex-1">
+            <span className="label-caps">Payout Batches</span>
+          </div>
+          <div className="ml-4">
+            <DepositPayoutDialog coopId={coopId} onDeposited={refetchBatches} />
+          </div>
         </div>
         {batches.length === 0 ? (
-          <p className="text-sm text-muted-foreground">No batches yet. Buyers deposit USDC to create a batch.</p>
+          <p className="text-sm text-muted-foreground">No batches yet. Deposit USDC to create one.</p>
         ) : (
           <div className="divide-y divide-border border border-border rounded-sm">
             {batches.map((b) => (
-              <div key={b.id} className="flex items-center justify-between px-4 py-3 gap-4">
-                <div className="min-w-0">
-                  <p className="label-caps text-muted-foreground mb-0.5">Batch #{b.id}</p>
-                  <p className="text-sm text-foreground font-mono">
-                    {stroopsToUsdc(b.total_usdc)} USDC
-                    {b.finalized && (
-                      <span className="text-muted-foreground"> — {stroopsToUsdc(b.insurance_paid)} USDC to pool</span>
-                    )}
-                  </p>
-                  <p className="text-xs text-muted-foreground mt-0.5">Buyer: {truncateAddress(String(b.buyer))}</p>
+              <div key={b.id}>
+                <div className="flex items-center justify-between px-4 py-3 gap-4">
+                  <div className="min-w-0">
+                    <p className="label-caps text-muted-foreground mb-0.5">Batch #{b.id}</p>
+                    <p className="text-sm text-foreground font-mono">
+                      {stroopsToUsdc(b.total_usdc)} USDC
+                      {b.finalized && (
+                        <span className="text-muted-foreground"> — {stroopsToUsdc(b.insurance_paid)} USDC to pool</span>
+                      )}
+                    </p>
+                    <p className="text-xs text-muted-foreground mt-0.5">Buyer: {truncateAddress(String(b.buyer))}</p>
+                  </div>
+                  <Badge variant={b.finalized ? "default" : "secondary"} className="shrink-0 label-caps">
+                    {b.finalized ? "Finalized" : "Open"}
+                  </Badge>
                 </div>
-                <Badge variant={b.finalized ? "default" : "secondary"} className="shrink-0 label-caps">
-                  {b.finalized ? "Finalized" : "Open"}
-                </Badge>
+                {!b.finalized && address === coop.admin && (
+                  <BatchAdminPanel
+                    coopId={coopId}
+                    batch={b}
+                    adminAddress={address}
+                    onUpdated={refetchBatches}
+                  />
+                )}
               </div>
             ))}
           </div>
